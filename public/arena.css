@@ -215,3 +215,8 @@ body:has(.match) .toast { bottom:max(124px,calc(env(safe-area-inset-bottom,0px) 
   .lobby #lobby-joystick { --stick:74px; }
   .lobby-ready button { min-height:29px; }
 }
+@media (max-width:560px), (pointer:coarse) {
+  .turn-cue { padding:5px 10px; border-radius:8px; animation-duration:.14s; }
+  .turn-cue strong { font-size:1rem; }
+  .turn-cue span { margin-top:2px; font-size:.75rem; }
+}

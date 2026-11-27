@@ -455,7 +455,7 @@ function clock() {
   if (notify) {
     clearTimeout(turnCueTimer);
     prompt.hidden = false;
-    turnCueTimer=setTimeout(()=>{prompt.hidden=true;},1700);
+    turnCueTimer = setTimeout(() => { prompt.hidden = true; }, 1000);
     tone('turn');
   } else if (!active) prompt.hidden=true;
   $('bell').disabled = !connected || me.lockUntil > now || !room.players.some(p => p.card);
