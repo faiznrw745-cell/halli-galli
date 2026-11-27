@@ -336,13 +336,8 @@ function matchView() {
       <strong>Giliranmu!</strong><span>Buka kartu sekarang</span>
     </div>
     <div class="match-look-tools">
-      <div id="match-look-stick" role="group" tabindex="0" aria-keyshortcuts="W A S D" aria-label="Lihat sekeliling. Geser kontrol atau gunakan WASD.">
-        <span class="look-n" aria-hidden="true">▲</span><span class="look-e" aria-hidden="true">▶</span>
-        <span class="look-s" aria-hidden="true">▼</span><span class="look-w" aria-hidden="true">◀</span>
-        <i class="match-look-knob" aria-hidden="true"></i>
-      </div>
       <button id="match-look-reset" type="button" class="secondary" aria-label="Hadap kembali ke meja">Tengah</button>
-      <span class="match-look-keys">WASD</span>
+      <span class="match-look-keys">WASD · Ctrl=kursor</span>
     </div>
     <div class="match-actions">
       <button id="flip" type="button" data-act="flip" class="hand-card" aria-keyshortcuts="F" aria-label="Buka kartu (F)">

@@ -25,100 +25,128 @@ const keyAxes = {
   ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1],
 };
 
+// Detects whether the primary input is a touch/pen device (mobile) or mouse (PC).
+const isTouchDevice = () => window.matchMedia('(pointer:coarse)').matches;
+
 export class MatchLook {
   constructor(root,activateAudio) {
-    this.stick = root.querySelector('#match-look-stick');
-    this.knob = this.stick.querySelector('.match-look-knob');
     this.surface = root.querySelector('#match-look-surface');
     this.state = neutral();
     this.keys = new Set();
-    this.stickId = null;
-    this.drag = null;
-    this.axes = [0,0];
     this.life = new AbortController();
     this.time = performance.now();
+    // Touch swipe state (mobile)
+    this.touch = null; // { id, x, y }
+    // Mouse look state (PC)
+    this.cursorVisible = false;
+    this.lastMouseX = null;
+    this.lastMouseY = null;
     const opts = {signal:this.life.signal};
 
-    this.stick.addEventListener('pointerdown',event => {
-      if (this.stickId !== null || event.button !== 0) return;
-      event.preventDefault();
-      activateAudio();
-      this.stick.setPointerCapture(event.pointerId);
-      this.stickId = event.pointerId;
-      this.steer(event);
-    },opts);
-    this.stick.addEventListener('pointermove',event => this.steer(event),opts);
-    this.surface.addEventListener('pointerdown',event => {
-      if (event.pointerType==='touch' || this.drag || (event.button!==0&&event.button!==2)) return;
+    // ── Mobile: swipe anywhere on the surface to look around ──
+    this.surface.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      if (this.touch) return; // only track first finger
       event.preventDefault();
       activateAudio();
       this.surface.setPointerCapture(event.pointerId);
-      this.drag={id:event.pointerId,x:event.clientX,y:event.clientY};
-    },opts);
-    this.surface.addEventListener('pointermove',event => {
-      if (this.drag?.id!==event.pointerId) return;
-      this.turn((event.clientX-this.drag.x)*.008,(this.drag.y-event.clientY)*.007);
-      Object.assign(this.drag,{x:event.clientX,y:event.clientY});
-    },opts);
+      this.touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }, opts);
+    this.surface.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+      if (this.touch?.id !== event.pointerId) return;
+      const dx = event.clientX - this.touch.x;
+      const dy = event.clientY - this.touch.y;
+      this.turn(dx * .008, -dy * .007);
+      this.touch.x = event.clientX;
+      this.touch.y = event.clientY;
+    }, opts);
     for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-      this.stick.addEventListener(type,event => {
-        if (event.pointerId===this.stickId) { this.stickId=null; this.axes=[0,0]; }
-      },opts);
-      this.surface.addEventListener(type,event => {
-        if (event.pointerId===this.drag?.id) this.drag=null;
-      },opts);
+      this.surface.addEventListener(type, event => {
+        if (this.touch?.id === event.pointerId) this.touch = null;
+      }, opts);
     }
-    this.surface.addEventListener('contextmenu',event=>event.preventDefault(),opts);
-    root.querySelector('#match-look-reset').addEventListener('click',() => { this.state=neutral(); },opts);
-    document.addEventListener('keydown',event => {
-      if (event.altKey||event.ctrlKey||event.metaKey||!Object.hasOwn(keyAxes,event.code)||
+
+    // ── PC: mouse move always rotates camera unless cursor is visible ──
+    this.surface.addEventListener('mousemove', event => {
+      if (isTouchDevice()) return;
+      if (this.cursorVisible) {
+        // Cursor shown — reset last position so no jump when cursor is hidden again
+        this.lastMouseX = null;
+        this.lastMouseY = null;
+        return;
+      }
+      if (this.lastMouseX === null) {
+        this.lastMouseX = event.clientX;
+        this.lastMouseY = event.clientY;
+        return;
+      }
+      const dx = event.clientX - this.lastMouseX;
+      const dy = event.clientY - this.lastMouseY;
+      this.lastMouseX = event.clientX;
+      this.lastMouseY = event.clientY;
+      this.turn(dx * .004, -dy * .0035);
+    }, opts);
+
+    // ── Ctrl key: toggle cursor visibility ──
+    document.addEventListener('keydown', event => {
+      if (event.repeat) return;
+      // Toggle cursor on Ctrl alone (no other modifier)
+      if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && !event.shiftKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        this.setCursor(!this.cursorVisible);
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey || !Object.hasOwn(keyAxes, event.code) ||
           event.target?.closest?.('input,select,textarea,dialog,[contenteditable]')) return;
       event.preventDefault();
       activateAudio();
       this.keys.add(event.code);
-    },opts);
-    document.addEventListener('keyup',event=>this.keys.delete(event.code),opts);
-    window.addEventListener('blur',()=>this.release(),opts);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden) this.release();},opts);
-    this.frame=requestAnimationFrame(now=>this.tick(now));
+    }, opts);
+    document.addEventListener('keyup', event => {
+      this.keys.delete(event.code);
+    }, opts);
+
+    this.surface.addEventListener('contextmenu', event => event.preventDefault(), opts);
+    root.querySelector('#match-look-reset').addEventListener('click', () => { this.state = neutral(); }, opts);
+    window.addEventListener('blur', () => this.release(), opts);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); }, opts);
+    this.frame = requestAnimationFrame(now => this.tick(now));
+    // Start with cursor hidden on PC; on touch devices this has no visual effect.
+    this.setCursor(false);
   }
 
-  steer(event) {
-    if (event.pointerId!==this.stickId) return;
-    const {left,top,width,height}=this.stick.getBoundingClientRect();
-    const x=(event.clientX-left-width/2)/(width*.32);
-    const y=(event.clientY-top-height/2)/(height*.32);
-    const length=Math.hypot(x,y);
-    this.axes=length<.13 ? [0,0] : [x/Math.max(length,1),y/Math.max(length,1)];
+  setCursor(visible) {
+    this.cursorVisible = visible;
+    this.surface.classList.toggle('cursor-hidden', !visible);
+    this.lastMouseX = null;
+    this.lastMouseY = null;
   }
 
   turn(yaw,pitch) {
-    this.state.yaw=(this.state.yaw+yaw)%(Math.PI*2);
-    this.state.pitch=clamp(this.state.pitch+pitch,-.32,.67);
+    this.state.yaw = (this.state.yaw + yaw) % (Math.PI * 2);
+    this.state.pitch = clamp(this.state.pitch + pitch, -.32, .67);
   }
 
   tick(now) {
-    const dt=Math.min(.055,Math.max(0,(now-this.time)*.001));
-    this.time=now;
-    let [x,y]=this.axes;
-    if(this.stickId===null) {
-      for(const key of this.keys) { x+=keyAxes[key][0];y+=keyAxes[key][1]; }
-    }
-    const strength=Math.max(1,Math.hypot(x,y));
-    x/=strength;
-    y/=strength;
-    this.knob.style.transform='translate('+x*19+'px,'+y*19+'px)';
-    if(x||y) this.turn(x*dt*1.95,-y*dt*1.27);
-    this.frame=requestAnimationFrame(time=>this.tick(time));
+    const dt = Math.min(.055, Math.max(0, (now - this.time) * .001));
+    this.time = now;
+    let x = 0, y = 0;
+    for (const key of this.keys) { x += keyAxes[key][0]; y += keyAxes[key][1]; }
+    const strength = Math.max(1, Math.hypot(x, y));
+    x /= strength; y /= strength;
+    if (x || y) this.turn(x * dt * 1.95, -y * dt * 1.27);
+    this.frame = requestAnimationFrame(time => this.tick(time));
   }
 
   release() {
-    if (this.stickId!==null && this.stick.hasPointerCapture(this.stickId)) this.stick.releasePointerCapture(this.stickId);
-    if (this.drag && this.surface.hasPointerCapture(this.drag.id)) this.surface.releasePointerCapture(this.drag.id);
-    this.stickId=null;
-    this.drag=null;
-    this.axes=[0,0];
+    if (this.touch && this.surface.hasPointerCapture(this.touch.id)) this.surface.releasePointerCapture(this.touch.id);
+    this.touch = null;
+    this.lastMouseX = null;
+    this.lastMouseY = null;
     this.keys.clear();
+    // Restore cursor when focus is lost
+    this.setCursor(true);
   }
 
   dispose() {
@@ -130,10 +158,10 @@ export class MatchLook {
 
 export class TurnCue {
   update(room,ownId,connected,now,final) {
-    const active=connected && !final && room.turn===ownId && now>=room.revealAt && now<room.deadline;
-    const id=room.version+':'+room.revealAt;
-    const notify=active && this.last!==id;
-    if(notify) this.last=id;
-    return {active,notify};
+    const active = connected && !final && room.turn === ownId && now >= room.revealAt && now < room.deadline;
+    const id = room.version + ':' + room.revealAt;
+    const notify = active && this.last !== id;
+    if (notify) this.last = id;
+    return {active, notify};
   }
 }
