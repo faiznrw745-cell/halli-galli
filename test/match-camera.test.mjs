@@ -20,59 +20,100 @@ test('a seated camera turns around its own seat and the slap kick ends at the sa
   }
 });
 
-test('touch joystick and WASD turn the match view, and center restores it', t => {
+test('touch swipes, mouse and WASD turn the match view, and center restores it', t => {
   class Surface extends EventTarget {
     captures = new Set();
-    getBoundingClientRect(){ return {left:0,top:0,width:80,height:80}; }
-    setPointerCapture(id){ this.captures.add(id); }
-    hasPointerCapture(id){ return this.captures.has(id); }
-    releasePointerCapture(id){ this.captures.delete(id); }
-    querySelector(){ return {style:{}}; }
+    classes = new Set();
+    classList = {
+      toggle: (name, active) => {
+        if (active) this.classes.add(name);
+        else this.classes.delete(name);
+      },
+    };
+    setPointerCapture(id) { this.captures.add(id); }
+    hasPointerCapture(id) { return this.captures.has(id); }
+    releasePointerCapture(id) { this.captures.delete(id); }
   }
-  const globals={document:new EventTarget(),window:new EventTarget(),requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}};
-  const previous=Object.fromEntries(Object.keys(globals).map(key=>[key,globalThis[key]]));
-  Object.assign(globalThis,globals);
-  const nodes={'#match-look-stick':new Surface(),'#match-look-surface':new Surface(),'#match-look-reset':new EventTarget()};
-  let enabled=0;
-  const controller=new MatchLook({querySelector:id=>nodes[id]},()=>enabled++);
-  t.after(()=>{
-    controller.dispose();
-    for(const [name,value] of Object.entries(previous)) {
-      if(value===undefined) delete globalThis[name];
-      else globalThis[name]=value;
+  let coarsePointer = true;
+  const globals = {
+    document: new EventTarget(),
+    window: Object.assign(new EventTarget(), {
+      matchMedia: query => ({ matches: query === '(pointer:coarse)' && coarsePointer }),
+    }),
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let controller;
+  t.after(() => {
+    try {
+      controller?.dispose();
+    } finally {
+      for (const [name, descriptor] of Object.entries(previous)) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete globalThis[name];
+      }
     }
   });
-  const stick=nodes['#match-look-stick'];
-  const send=(type,x,y)=>{
-    const event=new Event(type,{cancelable:true});
-    Object.assign(event,{pointerId:1,pointerType:'touch',button:0,clientX:x,clientY:y});
-    stick.dispatchEvent(event);
-  };
-  send('pointerdown',64,25);
-  controller.tick(controller.time+50);
-  assert.ok(controller.state.yaw > .06 && controller.state.pitch > .02);
-  assert.equal(enabled,1);
-  const turned={...controller.state};
-  send('pointerup',64,25);
-  controller.tick(controller.time+50);
-  assert.deepEqual(controller.state,turned);
-  nodes['#match-look-reset'].dispatchEvent(new Event('click'));
-  assert.deepEqual(controller.state,{yaw:0,pitch:0});
-  const press=(type,code)=>{
-    const event=new Event(type,{cancelable:true});
-    Object.assign(event,{code});
-    globals.document.dispatchEvent(event);
+  Object.assign(globalThis, globals);
+  const surface = new Surface();
+  const reset = new EventTarget();
+  const nodes = { '#match-look-surface': surface, '#match-look-reset': reset };
+  let enabled = 0;
+  controller = new MatchLook({ querySelector: id => nodes[id] }, () => enabled++);
+  const send = (target, type, props) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), props);
+    target.dispatchEvent(event);
     return event;
   };
-  for(const [code,axis,sign] of [['KeyW','pitch',1],['KeyS','pitch',-1],['KeyA','yaw',-1],['KeyD','yaw',1]]) {
-    nodes['#match-look-reset'].dispatchEvent(new Event('click'));
-    assert.ok(press('keydown',code).defaultPrevented);
-    controller.tick(controller.time+50);
-    assert.ok(controller.state[axis]*sign>0,code+' moves in the right direction');
-    press('keyup',code);
-    const stopped={...controller.state};
-    controller.tick(controller.time+50);
-    assert.deepEqual(controller.state,stopped);
+  const swipe = (type, clientX, clientY) => send(surface, type, {
+    pointerId: 1, pointerType: 'touch', clientX, clientY,
+  });
+  const press = (type, code) => send(globals.document, type, { code });
+  const center = () => {
+    reset.dispatchEvent(new Event('click'));
+    assert.deepEqual(controller.state, { yaw: 0, pitch: 0 });
+  };
+
+  assert.ok(swipe('pointerdown', 40, 40).defaultPrevented);
+  assert.ok(surface.hasPointerCapture(1));
+  swipe('pointermove', 64, 25);
+  assert.ok(controller.state.yaw > 0 && controller.state.pitch > 0);
+  assert.equal(enabled, 1);
+  const turned = { ...controller.state };
+  swipe('pointerup', 64, 25);
+  swipe('pointermove', 75, 10);
+  assert.deepEqual(controller.state, turned);
+  center();
+
+  coarsePointer = false;
+  const moveMouse = (clientX, clientY) => send(surface, 'mousemove', { clientX, clientY });
+  assert.ok(surface.classes.has('cursor-hidden'));
+  moveMouse(40, 40);
+  moveMouse(60, 30);
+  assert.ok(controller.state.yaw > 0 && controller.state.pitch > 0);
+  assert.ok(press('keydown', 'ControlLeft').defaultPrevented);
+  assert.ok(!surface.classes.has('cursor-hidden'));
+  center();
+  moveMouse(70, 20);
+  moveMouse(80, 10);
+  assert.deepEqual(controller.state, { yaw: 0, pitch: 0 });
+  press('keydown', 'ControlLeft');
+  assert.ok(surface.classes.has('cursor-hidden'));
+  moveMouse(85, 5);
+  assert.deepEqual(controller.state, { yaw: 0, pitch: 0 });
+  moveMouse(95, 5);
+  assert.ok(controller.state.yaw > 0);
+
+  for (const [code, axis, sign] of [['KeyW', 'pitch', 1], ['KeyS', 'pitch', -1], ['KeyA', 'yaw', -1], ['KeyD', 'yaw', 1]]) {
+    center();
+    assert.ok(press('keydown', code).defaultPrevented);
+    controller.tick(controller.time + 50);
+    assert.ok(controller.state[axis] * sign > 0, code + ' moves in the right direction');
+    press('keyup', code);
+    const stopped = { ...controller.state };
+    controller.tick(controller.time + 50);
+    assert.deepEqual(controller.state, stopped);
   }
 });
 
