@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -47,3 +47,12 @@ jobs:
           name: Bel-Buah-Android
           path: android/dist/Bel_Buah.apk
           if-no-files-found: error
+      - name: Publish to GitHub Release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload latest android/dist/Bel_Buah.apk --clobber || \
+            gh release create latest --target "$GITHUB_SHA" --title "Bel Buah (Terbaru)" --notes "Installer otomatis terbaru untuk Windows dan Android." android/dist/Bel_Buah.apk || \
+            gh release upload latest android/dist/Bel_Buah.apk --clobber

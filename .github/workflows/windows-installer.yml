@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -33,3 +33,17 @@ jobs:
           name: Bel-Buah-Windows-x64
           path: dist/Bel_Buah_Setup_x64.exe
           if-no-files-found: error
+      - name: Publish to GitHub Release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload latest dist/Bel_Buah_Setup_x64.exe --clobber
+          if ($LASTEXITCODE -ne 0) {
+            gh release create latest --target "$env:GITHUB_SHA" --title "Bel Buah (Terbaru)" --notes "Installer otomatis terbaru untuk Windows dan Android." dist/Bel_Buah_Setup_x64.exe
+            if ($LASTEXITCODE -ne 0) {
+              gh release upload latest dist/Bel_Buah_Setup_x64.exe --clobber
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }

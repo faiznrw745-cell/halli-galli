@@ -2,6 +2,17 @@
 
 Game refleks kartu buah dengan arena 3D dan mode Single Player atau Play Together. Saat pertandingan, kamera berada di kursimu. Tanganmu, kartu, bel, dan lawan tampak di satu meja. Pilih salah satu dari enam avatar dari menu Choose Character. Exit kembali ke layar judul.
 
+## Unduh
+
+Unduh langsung aplikasi siap pakai:
+
+| Platform | File | Persyaratan |
+|---|---|---|
+| **Windows** | [Bel_Buah_Setup_x64.exe](https://github.com/faiznrw745-cell/halli-galli/releases/latest/download/Bel_Buah_Setup_x64.exe) | Windows 64-bit |
+| **Android** | [Bel_Buah.apk](https://github.com/faiznrw745-cell/halli-galli/releases/latest/download/Bel_Buah.apk) | Android 8.0 atau lebih baru |
+
+Lihat semua versi rilis di halaman [GitHub Releases](https://github.com/faiznrw745-cell/halli-galli/releases).
+
 ## Menjalankan di Windows
 
 Jalankan **Bel_Buah_Setup_x64.exe** di Windows 64-bit. Setup menyiapkan pintasan **Bel Buah** dan **Bel Buah Online**. Jika Node.js 22+ belum terpasang, setup mengunduh Node.js sekali dari situs resmi dan memeriksa SHA-256. Aplikasi memakai jendela Microsoft Edge (atau Google Chrome).
