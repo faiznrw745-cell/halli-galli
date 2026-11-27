@@ -48,6 +48,14 @@ Masukkan isi folder kode ke akar repository, termasuk folder tersembunyi `.githu
 
 Untuk build di Windows, jalankan `.\windows\Build-Installer.ps1` di PowerShell. Hasilnya ada di `dist\Bel_Buah_Setup_x64.exe`. Nomor versi installer mengikuti `package.json`. File keluaran build tidak perlu dimasukkan ke Git.
 
+## Android
+
+Pasang `Bel_Buah.apk` di Android 8.0 atau lebih baru. Buka **Single Player** untuk bermain offline melawan bot. Untuk **Play Together**, masukkan alamat HTTPS server Bel Buah yang sama dengan temanmu. Setelah server terbuka, pilih **Play Together** untuk membuat ruang atau memasukkan kode. Server Node.js harus bisa dijangkau dari internet agar pemain di jaringan berbeda bisa bergabung.
+
+Untuk build lokal, siapkan Python 3 dan JDK 21, lalu jalankan `python android/build.py`. Hasilnya ada di `android/dist/Bel_Buah.apk`. Setelah push ke `main` atau `master`, APK juga tersedia di **Actions → Android installer → Artifacts → Bel-Buah-Android**. Workflow memeriksa APK dengan Android SDK.
+
+Untuk memasang pembaruan di atas aplikasi yang sudah ada, gunakan keystore yang sama dan naikkan `--version-code`. Build pertama menyimpan keystore PKCS#12 dengan alias `bel-buah` dan kata sandinya di `android/.signing/`. Simpan keduanya secara privat. Untuk build GitHub yang bisa memperbarui APK terpasang, isi repository secrets `BEL_BUAH_ANDROID_KEYSTORE_BASE64` dengan keystore yang sama dalam Base64 dan `BEL_BUAH_ANDROID_PASSWORD` dengan kata sandinya. Build GitHub tanpa secrets menghasilkan APK uji dengan kunci baru.
+
 ## Kredit
 
 - [CUTES Part One](https://poly.pizza/bundle/CUTES-Part-One-WD91WrT0gx) oleh **J-Toastie**, melalui **Poly Pizza**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Avatar yang disertakan adalah [Citizen 1](https://poly.pizza/m/sYl7E9whZH), [Citizen 2](https://poly.pizza/m/M37AwJwOzy), [Citizen 3](https://poly.pizza/m/26UC5iU4Fk), [Food Worker](https://poly.pizza/m/6cjgeTS8Pl), [Retail Worker](https://poly.pizza/m/kpw4fiF8St), dan [Chicken Guy](https://poly.pizza/m/b2hbNsaTN0). Bel Buah menambahkan klip `Armature|PressBellRight`. Paket menggunakan versi modifikasi tekstur gradient atlas oleh [Kay Lousberg](https://www.kaylousberg.com/).

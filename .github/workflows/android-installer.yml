@@ -1,0 +1,49 @@
+name: Android installer
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      BEL_BUAH_ANDROID_KEYSTORE_BASE64: ${{ secrets.BEL_BUAH_ANDROID_KEYSTORE_BASE64 }}
+      BEL_BUAH_ANDROID_PASSWORD: ${{ secrets.BEL_BUAH_ANDROID_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test game
+        run: node --test
+      - name: Build APK
+        shell: bash
+        run: |
+          if [[ -n "$BEL_BUAH_ANDROID_KEYSTORE_BASE64" ]]; then
+            umask 077
+            export BEL_BUAH_ANDROID_KEYSTORE="$RUNNER_TEMP/bel-buah.p12"
+            printf '%s' "$BEL_BUAH_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$BEL_BUAH_ANDROID_KEYSTORE"
+          fi
+          version="$(node -p "require('./package.json').version")"
+          python3 android/build.py --version-code "$((GITHUB_RUN_NUMBER + 1))" --version-name "$version"
+      - name: Verify with Android SDK
+        shell: bash
+        run: |
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$tools/apksigner" verify --verbose android/dist/Bel_Buah.apk
+          "$tools/aapt" dump badging android/dist/Bel_Buah.apk
+          "$tools/dexdump" -f android/dist/Bel_Buah.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bel-Buah-Android
+          path: android/dist/Bel_Buah.apk
+          if-no-files-found: error

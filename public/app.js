@@ -6,6 +6,7 @@ import { MatchLook, TurnCue, slapContact } from './match-camera.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
+const android = globalThis.belBuahAndroid;
 const glyph = { solo: '▸', online: '◎', avatar: '✦', exit: '⨯' };
 const stored = (storage, key, fallback) => {
   try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -169,6 +170,16 @@ function soloView() {
 }
 
 function onlineView() {
+  if (android) return `<div class="split setup">
+    <section class="form-card">
+      ${back}<h1>Play Together</h1><p>Buka server Bel Buah yang sama dengan temanmu.</p>
+      <form data-form="android-server">
+        <label>Alamat server HTTPS<input type="url" name="server" value="${escape(stored(localStorage, 'bel-buah-server', ''))}" placeholder="https://bel-buah.example" required autocapitalize="off" spellcheck="false"></label>
+        <button type="submit" class="primary">Buka server</button>
+      </form>
+    </section>
+    ${scene('lounge', 'Ruang bermain')}
+  </div>`;
   return `<div class="split setup">
     <section class="form-card">
       ${back}<h1>Play Together</h1><p>Bermain online untuk 2–6 pemain satu ruang.</p>
@@ -509,6 +520,8 @@ function updateRoom() {
 }
 
 async function request(route, data) {
+  if (android && route === 'create' && data.mode === 'solo') return android.solo.create(data);
+  if (android && route === 'action') return android.solo.action(data);
   const response = await fetch('./api/' + route, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
@@ -542,7 +555,8 @@ function connect(info) {
   const params = new URLSearchParams({ code: info.code, id: info.playerId });
   if (info.key) params.set('key', info.key);
   const url = './api/events?' + params;
-  const source = new EventSource(url);
+  const Events = android?.solo.Events ?? EventSource;
+  const source = new Events(url);
   stream = source;
   source.addEventListener('state', event => {
     if (stream !== source) return;
@@ -566,7 +580,7 @@ function connect(info) {
   source.onerror = () => {
     if (stream !== source) return;
     connected = false;
-    if (source.readyState === EventSource.CLOSED) {
+    if (source.readyState === Events.CLOSED) {
       clearSession();
       render(onlineCode ? 'online' : 'menu');
       toast('Sesi sudah berakhir. Silakan buat atau gabung ruang lagi.');
@@ -697,6 +711,14 @@ document.addEventListener('submit', async event => {
   if (busy) return;
   unlockSound();
   const data = Object.fromEntries(new FormData(form));
+  if (android && form.dataset.form === 'android-server') {
+    try {
+      const url = android.serverAddress(data.server);
+      store(localStorage, 'bel-buah-server', url);
+      location.assign(url);
+    } catch (error) { toast(error.message); }
+    return;
+  }
   const buttons = [...form.querySelectorAll('button')];
   busy = true;
   buttons.forEach(b => { b.disabled = true; });

@@ -2,3 +2,5 @@ node_modules/
 dist/
 .env
 *.log
+android/.signing/
+__pycache__/
