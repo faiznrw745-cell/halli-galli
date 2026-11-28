@@ -24,6 +24,30 @@ test('all six cameras are inside the walls drawn around the table', () => {
   }
 });
 
+test('the local seat keeps its cushion and its backrest cannot occlude first-person hands', () => {
+  for (const seat of tableSeats) {
+    const blocks = [];
+    const view = Object.create(FirstPerson.prototype);
+    Object.assign(view, {
+      gl: { uniformMatrix4fv() {}, uniform1i() {} },
+      u: {},
+      math: { identity: () => [], trs: translation => translation },
+      room() {},
+      block(at, size) {
+        if (this.frame) blocks.push({ position:this.frame, height:at[1], size });
+      },
+    });
+    view.tabletop(seat);
+    const localSide = ({ position:[x,,z] }) => seat.short
+      ? Math.sign(x) === Math.sign(seat.x)
+      : Math.sign(z) === Math.sign(seat.z);
+    const backrests = blocks.filter(({size}) => size[1] === .99);
+    assert.equal(backrests.length,3);
+    assert.ok(backrests.every(block => !localSide(block)));
+    assert.ok(blocks.some(block => localSide(block) && block.height === .455));
+  }
+});
+
 test('six seats have four aligned long-side places and two end places with separate viewpoints', () => {
   assert.deepEqual(tableSeats.filter(s=>s.z>2).map(s=>s.x).sort((a,b)=>a-b),[-1.28,1.28]);
   assert.deepEqual(tableSeats.filter(s=>s.z< -2).map(s=>s.x).sort((a,b)=>a-b),[-1.28,1.28]);

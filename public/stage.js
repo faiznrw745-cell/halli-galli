@@ -419,7 +419,7 @@ export class Stage {
     }
     const camera = mul(match || house ? perspective(aspect,house) : ortho(half,aspect),view(eye,target,up));
     gl.uniformMatrix4fv(u.projectionView, false, camera);
-    if (match) this.pov?.tabletop();
+    if (match) this.pov?.tabletop(this.seats?.local);
     if (house) {
       const own = this.housePoses.get(this.houseSelf);
       this.house?.draw(eye,own ? [own.x,1.12,own.z] : target);
@@ -483,13 +483,13 @@ export class Stage {
         }
       });
     }
-    if (match && this.pov && this.seats) this.drawAtTable(camera,now,narrow);
+    if (match && this.pov && this.seats) this.drawAtTable(camera,now,narrow,eye);
     if (house && this.house) this.house.tags(this.housePlayers,this.houseSelf,this.housePoses,p => project(camera,p),
       id=>now-(this.reactions.get(id)??-Infinity)<680);
     for (const [id,time] of this.reactions) if (now-time>800) this.reactions.delete(id);
   }
 
-  drawAtTable(camera, now, narrow) {
+  drawAtTable(camera, now, narrow, eye) {
     const { local, opponents } = this.seats;
     const stage = this.canvas.parentElement;
     const labels = stage.querySelector('.table-labels');
@@ -534,8 +534,9 @@ export class Stage {
     }
     this.pov.frame=trs([local.x-local.outX*1.98,0,local.z-local.outZ*1.98],
       [0,Math.sin((local.yaw+Math.PI)*.5),0,Math.cos((local.yaw+Math.PI)*.5)]);
-    this.pov.hand(-1,kind==='flip'?travel:0,kind,avatarIndex,narrow,goal);
-    this.pov.hand(1,kind!=='flip'?travel:0,kind,avatarIndex,narrow,goal);
+    const handEye = pointInHandFrame(local,...eye);
+    this.pov.hand(-1,kind==='flip'?travel:0,kind,avatarIndex,narrow,goal,handEye);
+    this.pov.hand(1,kind!=='flip'?travel:0,kind,avatarIndex,narrow,goal,handEye);
     this.pov.frame=null;
     if (elapsed(player.id) > .91) this.poses.delete(player.id);
   }

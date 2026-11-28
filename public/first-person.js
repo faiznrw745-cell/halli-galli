@@ -144,7 +144,7 @@ export class FirstPerson {
     this.shape(this.box,this.math.trs(at,undefined,size),color);
   }
 
-  tabletop() {
+  tabletop(local) {
     const { gl, u, math } = this;
     gl.uniformMatrix4fv(u.part,false,math.identity());
     gl.uniform1i(u.skinning,false);
@@ -155,8 +155,10 @@ export class FirstPerson {
     this.block([0,TABLE_Y+.009,0],[TABLE_WIDTH-.40,.015,TABLE_DEPTH-.40],felt);
     for (const x of [-2.49,2.49]) for (const z of [-1.30,1.30]) this.block([x,.47,z],[.21,.94,.21],wood);
     for (const sign of [-1,1]) {
-      this.seatFurniture(0,2.20*sign,sign<0?Math.PI:0,4.09);
-      this.seatFurniture(3.46*sign,0,sign*Math.PI/2,1.30);
+      const nearBench = local && Math.sign(local.z) === sign;
+      const nearChair = local && local.short && Math.sign(local.x) === sign;
+      this.seatFurniture(0,2.20*sign,sign<0?Math.PI:0,4.09,nearBench);
+      this.seatFurniture(3.46*sign,0,sign*Math.PI/2,1.30,nearChair);
     }
   }
 
@@ -192,13 +194,16 @@ export class FirstPerson {
     this.frame = null;
   }
 
-  seatFurniture(x,z,angle,width) {
+  seatFurniture(x,z,angle,width,nearCamera) {
     const {trs} = this.math;
     this.frame=trs([x,0,z],yaw(angle));
     this.block([0,.36,0],[width,.15,.67],booth);
     this.block([0,.455,0],[width-.05,.105,.63],seatPad);
-    this.block([0,.94,.28],[width,.99,.15],booth);
-    this.block([0,1.45,.28],[width+.025,.065,.18],gold);
+    // The camera sits behind this seat, so its backrest would cover the local hands.
+    if (!nearCamera) {
+      this.block([0,.94,.28],[width,.99,.15],booth);
+      this.block([0,1.45,.28],[width+.025,.065,.18],gold);
+    }
     for (const end of [-1,1]) for (const depth of [-.23,.23]) this.block([end*(width*.5-.15),.16,depth],[.11,.31,.11],wood);
     this.frame=null;
   }
@@ -222,21 +227,21 @@ export class FirstPerson {
     this.shape(this.oval,[...x.map(v=>v*w),0,...y.map(v=>v*length),0,...z.map(v=>v*h),0,...center,1],color);
   }
 
-  hand(side, depth, kind, avatarIndex, narrow, destination) {
+  hand(side, depth, kind, avatarIndex, narrow, destination, eye) {
     const { mix, trs } = this.math;
     const color = skin[avatarIndex] || skin[0], sleeve = sleeves[avatarIndex] || sleeves[0];
     const scale = narrow ? .85 : 1;
-    const start = [side*(narrow ? .66 : .88),.91,2.44];
+    // Anchor sleeves below the near edge of the first-person view.
+    const start = [eye[0]+side*.47,eye[1]-1.72,eye[2]-.15];
     const rest = [side*(narrow ? .57 : .76),TABLE_Y+.06,1.57];
     const tip = destination || [side*.21,TABLE_Y+.14,1.05];
     const palm = mix(rest,tip,depth);
     if (kind === 'press' || kind === 'slap') palm[1] += Math.sin(depth*Math.PI)*(kind === 'slap' ? .35 : .14);
     const wrist = [palm[0]+side*.04,palm[1]-.024,palm[2]+.12];
-    const cuff = mix(start,wrist,.73);
-    const edge = mix(start,cuff,.91);
-    this.limb(start,mix(start,wrist,.80),.50*scale,.31*scale,sleeve);
-    this.limb(edge,mix(start,wrist,.82),.38*scale,.23*scale,shade('d4b17d'));
-    this.limb(mix(start,wrist,.71),mix(wrist,palm,.65),.22*scale,.15*scale,color);
+    const cuff = mix(wrist,start,.11);
+    this.limb(start,cuff,.50*scale,.31*scale,sleeve);
+    this.limb(mix(wrist,start,.16),mix(wrist,start,.09),.38*scale,.23*scale,shade('d4b17d'));
+    this.limb(mix(wrist,start,.12),mix(wrist,palm,.65),.22*scale,.15*scale,color);
     const angle = side * (.08 + .26*depth);
     this.shape(this.oval,trs(palm,yaw(angle),[.245*scale,.139*scale,.295*scale]),color);
     const joints = [-.072,-.023,.025,.073];

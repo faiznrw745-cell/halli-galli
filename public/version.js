@@ -1,4 +1,4 @@
-export const GAME_VERSION = '1.1.1';
+export const GAME_VERSION = '1.1.2';
 export const RELEASE_API = 'https://api.github.com/repos/faiznrw745-cell/halli-galli/releases/tags/latest';
 const downloads = 'https://github.com/faiznrw745-cell/halli-galli/releases/download/latest/';
 const assetNames = {
