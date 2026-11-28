@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { rankPlayers, seatPositions, matchFocalLength, tableCamera, tableSeats, pointInHandFrame } from '../public/table-layout.js';
+import { FirstPerson } from '../public/first-person.js';
+
+test('all six cameras are inside the walls drawn around the table', () => {
+  const walls = [];
+  const room = {
+    math: { trs: translation => translation },
+    block(at, size) {
+      if (size[1] === 3.40) walls.push({ center:this.frame, thickness:size[2] });
+    },
+  };
+  FirstPerson.prototype.room.call(room);
+  assert.equal(walls.length, 4);
+  for (const [index, seat] of tableSeats.entries()) {
+    const { eye } = tableCamera(seat);
+    for (const { center, thickness } of walls) {
+      const axis = Math.abs(center[0]) > Math.abs(center[2]) ? 0 : 2;
+      const inwardFace = Math.abs(center[axis]) - thickness / 2;
+      assert.ok(Math.sign(center[axis]) * eye[axis] < inwardFace - .09,
+        `Seat ${index + 1} must have clearance before the wall at ${center[axis]}`);
+    }
+  }
+});
 
 test('six seats have four aligned long-side places and two end places with separate viewpoints', () => {
   assert.deepEqual(tableSeats.filter(s=>s.z>2).map(s=>s.x).sort((a,b)=>a-b),[-1.28,1.28]);

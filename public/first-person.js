@@ -161,17 +161,24 @@ export class FirstPerson {
   }
 
   room() {
-    this.block([0,-.089,0],[11.7,.16,10],floorTrim);
-    for (let i=0;i<18;i++) this.block([0,-.024,(i-8.5)*.55],[11.65,.041,.538],i%4===0 ? trim : floor);
+    // Leave space behind every fixed seat camera, including the end seats.
+    const halfWidth = 6.52, halfDepth = 5.85, wallThickness = .15;
+    const width = 2 * halfWidth + wallThickness, depth = 2 * halfDepth + wallThickness;
+    const plankCount = 22, plankDepth = depth / plankCount;
+    this.block([0,-.089,0],[width,.16,depth],floorTrim);
+    for (let i=0;i<plankCount;i++) {
+      const z = (i + .5) * plankDepth - depth / 2;
+      this.block([0,-.024,z],[width-.05,.041,plankDepth-.012],i%4===0 ? trim : floor);
+    }
     this.block([0,.008,0],[8.87,.028,6.29],wood);
     this.block([0,.022,0],[8.63,.019,6.06],deep);
     const {trs} = this.math;
     for (let side=0;side<4;side++) {
       const angle=side*Math.PI/2;
-      const depth=side%2===0 ? 4.93 : 5.79;
-      this.frame=trs([Math.sin(angle)*depth,0,Math.cos(angle)*depth],yaw(angle));
-      const wide=side%2===0 ? 11.7 : 9.95;
-      this.block([0,1.70,0],[wide,3.40,.15],roomWall);
+      const wallDistance=side%2===0 ? halfDepth : halfWidth;
+      this.frame=trs([Math.sin(angle)*wallDistance,0,Math.cos(angle)*wallDistance],yaw(angle));
+      const wide=side%2===0 ? width : depth;
+      this.block([0,1.70,0],[wide,3.40,wallThickness],roomWall);
       this.block([0,.46,-.07],[wide,.92,.13],wallLow);
       this.block([0,.95,-.10],[wide,.088,.13],wood);
       const panels = side%2===0 ? [-3.45,3.45] : [-2.75,2.75];
