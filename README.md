@@ -49,7 +49,7 @@ Ruang, skor, dan deck disimpan di memori server selama proses berjalan. Jika ser
 - Pertama mencapai 7 poin menang. Jika 56 kartu habis, skor tertinggi menang dan hasil bisa seri. Leaderboard akhir menampilkan peringkat dan poin peserta.
 - Saat ada enam pemain, dua pemain duduk berdampingan di tiap sisi panjang meja dan satu di tiap ujung. Kamu melihat meja dari kursimu sendiri.
 - Di HP, ketuk kartu di bawah untuk membuka kartu dan gunakan tombol bel bulat di sebelahnya. Informasi giliran dan skor ada di atas arena.
-- Geser kontrol kiri bawah untuk melihat sekeliling dari kursimu. Di PC, gunakan **WASD** untuk melihat sekeliling, **F** untuk membuka kartu, dan **Spasi** untuk menekan bel. Tombol panah dan seret dengan mouse juga bisa memutar kamera. Tombol **Tengah** mengembalikan pandangan ke meja.
+- Saat pertandingan, kamera dari kursimu menampilkan seluruh meja dan pemain lain. Di PC, tekan **F** untuk membuka kartu dan **Spasi** untuk membunyikan bel.
 - Saat kartu sudah boleh dibuka pada giliranmu, banner **Giliranmu!** dan bunyi pendek muncul. Tombol **Suara** di atas arena mengatur efek suara.
 - Menu **Tampar** memutar emote dan efek suara kartun pada pemain yang dipilih. Kamera pemain yang terkena bergoyang singkat saat pertandingan. Pengaturan pengurangan gerakan sistem menonaktifkan goyangan kamera. Di lobi, dekati avatar pemain itu dulu.
 

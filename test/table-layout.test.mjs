@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rankPlayers, seatPositions, tableCamera, tableSeats, pointInHandFrame } from '../public/table-layout.js';
+import { rankPlayers, seatPositions, matchFocalLength, tableCamera, tableSeats, pointInHandFrame } from '../public/table-layout.js';
 
 test('six seats have four aligned long-side places and two end places with separate viewpoints', () => {
   assert.deepEqual(tableSeats.filter(s=>s.z>2).map(s=>s.x).sort((a,b)=>a-b),[-1.28,1.28]);
@@ -12,7 +12,7 @@ test('six seats have four aligned long-side places and two end places with separ
     const { local,opponents } = seatPositions(players,p.id);
     assert.equal(local.player.id,p.id);
     assert.equal(opponents.length,5);
-    const {eye,target} = tableCamera(local,true);
+    const {eye,target} = tableCamera(local);
     eyes.add(eye.join(','));
     assert.ok(Math.hypot(eye[0],eye[2])>Math.hypot(local.x,local.z));
     assert.ok(Math.hypot(target[0],target[2])<.4);
@@ -20,6 +20,40 @@ test('six seats have four aligned long-side places and two end places with separ
     assert.ok(contact[2]>.6&&contact[2]<1.2);
   }
   assert.equal(eyes.size,6);
+});
+
+test('each fixed camera frames the five opponents and the local card on mobile and desktop', () => {
+  const minus = (a,b) => a.map((value,i) => value-b[i]);
+  const normalize = v => v.map(value => value/Math.hypot(...v));
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const dot = (a,b) => a.reduce((sum,value,i) => sum+value*b[i],0);
+
+  for (const seat of tableSeats) {
+    const {eye,target} = tableCamera(seat);
+    const forward = normalize(minus(target,eye));
+    const right = normalize(cross(forward,[0,1,0]));
+    const up = cross(right,forward);
+    for (const aspect of [320/850,390/844,844/390,1280/800]) {
+      const focal = matchFocalLength(aspect);
+      const project = point => {
+        const delta = minus(point,eye);
+        const depth = dot(delta,forward);
+        assert.ok(depth > 0);
+        return [dot(delta,right)*focal/(aspect*depth), dot(delta,up)*focal/depth];
+      };
+      const opponents = tableSeats.filter(other => other !== seat);
+      const positions = opponents.map(({x,z}) => {
+        for (const dx of [-.35,.35]) for (const dz of [-.35,.35]) {
+          const [side,y] = project([x+dx,1.84,z+dz]);
+          assert.ok(Math.abs(side) < .95 && Math.abs(y) < .65, 'Opponent head fits in frame');
+        }
+        return project([x,1.84,z])[0];
+      }).sort((a,b) => a-b);
+      assert.ok(positions.slice(1).every((side,i) => side-positions[i] > .08), 'Opponent centers are separated');
+      const [cardX,cardY] = project([seat.cardX,1.06,seat.cardZ]);
+      assert.ok(Math.abs(cardX) < 1 && Math.abs(cardY) < 1, 'Local card fits in frame');
+    }
+  }
 });
 
 test('leaderboard gives the same place for equal points', () => {

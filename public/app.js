@@ -2,7 +2,7 @@ import { avatars, fruits, rules } from './config.js';
 import { Stage } from './stage.js';
 import { LobbyWalk } from './lobby-walk.js';
 import { rankPlayers } from './table-layout.js';
-import { MatchLook, TurnCue, slapContact } from './match-camera.js';
+import { TurnCue, slapContact } from './match-camera.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -26,7 +26,7 @@ let connected = false, busy = false, eventSeen = 0, pingTimer, audio;
 let clockOffset = 0;
 let soundOn = stored(localStorage, 'bel-buah-sound', true);
 let arenaFullscreen = false;
-let matchLook = null, turnCue = null, turnCueTimer, slapNoise;
+let turnCue = null, turnCueTimer, slapNoise;
 
 const logo = '<span class="brand-mark" aria-hidden="true">✿</span>';
 const bell = '<span class="bell-object" aria-hidden="true"><i class="bell-knob"></i><i class="bell-dome"></i><i class="bell-foot"></i></span>';
@@ -215,7 +215,7 @@ function avatarView() {
 
 function render(page) {
   leaveFullscreen();
-  clearMatchControls();
+  clearTurnCue();
   lobbyWalk?.dispose();
   lobbyWalk = null;
   stage?.dispose();
@@ -311,7 +311,6 @@ function matchView() {
       <canvas id="stage" aria-hidden="true"></canvas>
       <div class="table-labels"></div>
     </div>
-    <div id="match-look-surface" aria-hidden="true"></div>
     <div class="match-hud">
       <div class="hud-top">
         <div class="hud-identity">
@@ -335,15 +334,11 @@ function matchView() {
     <div id="turn-cue" class="turn-cue" role="status" hidden>
       <strong>Giliranmu!</strong><span>Buka kartu sekarang</span>
     </div>
-    <div class="match-look-tools">
-      <button id="match-look-reset" type="button" class="secondary" aria-label="Hadap kembali ke meja">Tengah</button>
-      <span class="match-look-keys">WASD · Ctrl=kursor</span>
-    </div>
     <div class="match-actions">
       <button id="flip" type="button" data-act="flip" class="hand-card" aria-keyshortcuts="F" aria-label="Buka kartu (F)">
-        <span id="my-card" class="hand-card-face"></span><span>Buka kartu</span>
+        <span id="my-card" class="hand-card-face"></span><span class="action-caption">Buka kartu <kbd>F</kbd></span>
       </button>
-      <button id="bell" type="button" class="bell-button round-bell" data-act="bell" aria-keyshortcuts="Space" aria-label="Tekan bel (spasi)">${bell}<span class="bell-caption">Bel</span></button>
+      <button id="bell" type="button" class="bell-button round-bell" data-act="bell" aria-keyshortcuts="Space" aria-label="Tekan bel (spasi)">${bell}<span class="action-caption"><span class="bell-caption">Bel</span> <kbd>Spasi</kbd></span></button>
     </div>
   </section>`;
 }
@@ -426,7 +421,7 @@ function updateMatch() {
   const latest = room.events.filter(e=>e.type!=='flip').at(-1);
   $('events').textContent = latest ? logMessage(latest) : '';
   updateSlapMenu();
-  stage?.set('match', room.players, { player: session.playerId, turn: room.turn,look:matchLook });
+  stage?.set('match', room.players, { player: session.playerId, turn: room.turn });
   for (const event of room.events) {
     if (event.id <= eventSeen) continue;
     if (event.type === 'flip') stage?.gesture(event.player, 'flip');
@@ -472,9 +467,7 @@ function clock() {
   $('turn-progress').style.width = (100 * Math.max(0, Math.min(1, (room.deadline - now) / (final ? 4800 : rules.turnMs)))) + '%';
 }
 
-function clearMatchControls() {
-  matchLook?.dispose();
-  matchLook=null;
+function clearTurnCue() {
   turnCue=null;
   clearTimeout(turnCueTimer);
 }
@@ -483,7 +476,7 @@ function updateRoom() {
   if (!room || !session) return;
   const needsLayout = screen !== 'room' || roomPhase !== room.phase;
   if (needsLayout) {
-    clearMatchControls();
+    clearTurnCue();
     if (room.phase === 'ended') leaveFullscreen();
     lobbyWalk?.dispose();
     lobbyWalk = null;
@@ -501,8 +494,7 @@ function updateRoom() {
     }
     if (room.phase === 'playing') {
       turnCue=new TurnCue();
-      if (stage?.gl) matchLook=new MatchLook(app,unlockSound);
-      else app.querySelector('.match-stage').classList.add('pov-fallback');
+      if (!stage?.gl) app.querySelector('.match-stage').classList.add('pov-fallback');
     }
   }
   if (room.phase === 'lobby') updateLobby();

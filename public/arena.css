@@ -56,26 +56,6 @@ body:has(:is(.match,.lobby)) :is(.shell,#app) { min-height:0; margin:0; padding:
   padding:3px 8px; border-radius:6px; font-size:.77rem; text-align:center;
 }
 .hud-events:empty { display:none; }
-/* PC: mouse moves camera freely; cursor toggles with Ctrl */
-#match-look-surface { position:absolute; inset:0; z-index:2; cursor:default; touch-action:none; }
-#match-look-surface.cursor-hidden { cursor:none; }
-.match:has(.pov-fallback) :is(#match-look-surface,.match-look-tools) { display:none; }
-.match-look-tools {
-  position:absolute; left:var(--arena-side); bottom:var(--arena-bottom); z-index:4;
-  display:grid; gap:5px; justify-items:center;
-}
-#match-look-reset {
-  min-width:60px; min-height:32px; padding:4px 8px; border-radius:7px;
-  background:#28382dea; border-color:#9aa87c; font-size:.77rem;
-}
-/* Show WASD + Ctrl hint only on PC (hover:hover = mouse device) */
-.match-look-keys { display:none; }
-@media (hover:hover) and (pointer:fine) {
-  .match-look-keys {
-    display:block; padding:2px 6px; color:#f3efcf; background:#20291ee3;
-    font-size:.78rem; border-radius:5px;
-  }
-}
 .turn-cue {
   position:absolute; z-index:3; left:50%; top:clamp(168px,36%,310px); transform:translateX(-50%);
   width:max-content; max-width:calc(100% - 36px); display:grid; text-align:center; padding:11px 22px;
@@ -101,6 +81,15 @@ body:has(:is(.match,.lobby)) :is(.shell,#app) { min-height:0; margin:0; padding:
 .hand-card {
   display:grid; gap:3px; justify-items:center; align-content:center; min-width:72px; padding:0; color:#f1e7c9;
   background:none; border:0; border-radius:8px; font-weight:800; font-size:.73rem;
+}
+.action-caption { display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+.action-caption kbd { display:none; }
+@media (any-hover:hover) and (any-pointer:fine) {
+  .action-caption kbd {
+    display:inline-block; padding:1px 4px; border:1px solid #e9d99c82; border-radius:4px;
+    background:#261e15c9; color:#fff0b9; font-family:inherit; font-weight:700;
+    font-size:.68rem; line-height:1.1;
+  }
 }
 .hand-card-face { display:block; position:relative; width:56px; }
 .hand-card .fruit-card { min-height:65px; box-shadow:0 2px 5px #151b15; }

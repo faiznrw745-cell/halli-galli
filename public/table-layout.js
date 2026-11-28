@@ -23,13 +23,18 @@ export function seatPositions(players, ownId) {
   return { local:occupied.find(({player}) => player.id === ownId), opponents:occupied.filter(({player}) => player.id !== ownId) };
 }
 
-export function tableCamera(seat,narrow = false) {
-  const behind = narrow ? 1.08 : .92;
-  const aim = narrow ? .07 : .10;
+export function tableCamera(seat) {
+  const behind = seat.short ? 2.65 : 3.20;
   return {
-    eye:[seat.x+seat.outX*behind,2.48,seat.z+seat.outZ*behind],
-    target:[seat.x*aim,1.30,seat.z*aim],
+    // Move toward the middle of the long side to separate overlapping faces.
+    eye:[seat.x * (seat.short ? 1 : .42) + seat.outX * behind, 2.78, seat.z + seat.outZ * behind],
+    target:[seat.short ? 0 : -.18 * seat.x, 1.54, .02 * seat.z],
   };
+}
+
+export function matchFocalLength(aspect) {
+  // Keep the same horizontal coverage on narrow displays.
+  return Math.min(1.62, 1.04 * aspect);
 }
 
 export function pointInHandFrame(seat,x,y,z) {

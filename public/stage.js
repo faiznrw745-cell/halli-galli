@@ -1,6 +1,6 @@
 import { avatars } from './config.js';
 import { FirstPerson } from './first-person.js';
-import { BELL_Z, TABLE_Y, pointInHandFrame, seatPositions } from './table-layout.js';
+import { BELL_Z, TABLE_Y, matchFocalLength, pointInHandFrame, seatPositions } from './table-layout.js';
 import { seatedLook } from './match-camera.js';
 import { HouseScene, lobbyProps } from './house-scene.js';
 import { orbitView } from './lobby-camera.js';
@@ -46,7 +46,7 @@ function ortho(halfHeight, aspect) {
 }
 
 function perspective(aspect,house = false) {
-  const f = house ? Math.min(1.88,2.46*aspect) : Math.min(1.94,2.18*aspect);
+  const f = house ? Math.min(1.88,2.46*aspect) : matchFocalLength(aspect);
   const near = .09, far = 35;
   return [f/aspect,0,0,0,0,f,0,0,0,0,-(far+near)/(far-near),-1,0,0,-2*far*near/(far-near),0];
 }
@@ -348,7 +348,6 @@ export class Stage {
     else if (mode === 'match') {
       this.pov ||= new FirstPerson(this.gl,this.uniform,{ identity, trs, mix, mul, unit, cross, between });
       this.seats = seatPositions(actors,match.player);
-      this.matchLook = match.look;
       this.currentTurn = match.turn;
       characters = this.seats.opponents.map(({player,x,z,yaw}) =>
         ({ ...simple(player.id,player.avatar,x,z,1.44,yaw), y:.42, seated:true }));
@@ -410,7 +409,7 @@ export class Stage {
     if (match && this.seats?.local) {
       const seat=this.seats.local;
       const impact=this.reduce ? Infinity : (now-(this.reactions.get(seat.player.id)??-Infinity))/1000;
-      ({eye,target,up} = seatedLook(seat,narrow,this.matchLook?.state,impact));
+      ({eye,target,up} = seatedLook(seat,impact));
     }
     if (house) {
       const own = this.housePoses.get(this.houseSelf);
