@@ -3,6 +3,8 @@ import { Stage } from './stage.js';
 import { LobbyWalk } from './lobby-walk.js';
 import { rankPlayers } from './table-layout.js';
 import { TurnCue, slapContact } from './match-camera.js';
+import { GAME_VERSION, isVersion } from './version.js';
+import { updateGate } from './update-gate.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -27,6 +29,22 @@ let clockOffset = 0;
 let soundOn = stored(localStorage, 'bel-buah-sound', true);
 let arenaFullscreen = false;
 let turnCue = null, turnCueTimer, slapNoise;
+const windowsVersion = new URLSearchParams(location.search).get('belWindows');
+const desktopVersion = isVersion(windowsVersion) ? windowsVersion : stored(sessionStorage,'bel-buah-windows',null);
+if (isVersion(windowsVersion)) store(sessionStorage,'bel-buah-windows',windowsVersion);
+const androidVersion = /\bBelBuahAndroid\/([\d.]+)/.exec(navigator.userAgent)?.[1];
+const native = android || isVersion(androidVersion) ? { platform:'android', version:isVersion(androidVersion) ? androidVersion : GAME_VERSION }
+  : isVersion(desktopVersion) ? { platform:'windows', version:desktopVersion } : null;
+const updateDialog = $('update-dialog');
+const updates = updateGate({
+  screen:updateDialog, native, storage:localStorage,
+  onBlock() {
+    if (session && android) android.solo.action({ ...session, action:'leave' });
+    clearSession();
+    if ($('dialog').open) $('dialog').close();
+    render(onlineCode ? 'online' : 'menu');
+  },
+});
 
 const logo = '<span class="brand-mark" aria-hidden="true">✿</span>';
 const bell = '<span class="bell-object" aria-hidden="true"><i class="bell-knob"></i><i class="bell-dome"></i><i class="bell-foot"></i></span>';
@@ -507,26 +525,31 @@ function updateRoom() {
 }
 
 async function request(route, data) {
+  if (updates.blocked) throw new Error('Periksa pembaruan game terlebih dahulu.');
   if (android && route === 'create' && data.mode === 'solo') return android.solo.create(data);
   if (android && route === 'action') return android.solo.action(data);
   const response = await fetch('./api/' + route, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bel-Buah-Version': GAME_VERSION },
+    body: JSON.stringify(data),
   });
   const result = await response.json();
+  if (response.status === 426) updates.requireWeb(result.requiredVersion);
   if (!response.ok) throw Object.assign(new Error(result.error || 'Permintaan gagal.'), { status: response.status });
   return result;
 }
 
 async function sendDirection(axes,signal) {
-  if (!session || room?.phase !== 'lobby') return;
+  if (updates.blocked || !session || room?.phase !== 'lobby') return;
   const result = await fetch('./api/move', {
-    method:'POST',headers:{'Content-Type':'application/json'},
+    method:'POST',headers:{'Content-Type':'application/json','X-Bel-Buah-Version':GAME_VERSION},
     body:JSON.stringify({...session,...axes}),signal,
   });
+  if (result.status === 426) updates.requireWeb((await result.json()).requiredVersion);
   if (!result.ok) throw new Error('Gerak lobi belum tersambung.');
 }
 
 function connect(info) {
+  if (updates.blocked) return;
   stream?.close();
   session = { code: info.code, key: info.key, playerId: info.playerId };
   connected = false;
@@ -539,7 +562,7 @@ function connect(info) {
     clockOffset = (room.serverTime || Date.now()) - Date.now();
     updateRoom();
   }
-  const params = new URLSearchParams({ code: info.code, id: info.playerId });
+  const params = new URLSearchParams({ code: info.code, id: info.playerId, clientVersion:GAME_VERSION });
   if (info.key) params.set('key', info.key);
   const url = './api/events?' + params;
   const Events = android?.solo.Events ?? EventSource;
@@ -571,6 +594,7 @@ function connect(info) {
       clearSession();
       render(onlineCode ? 'online' : 'menu');
       toast('Sesi sudah berakhir. Silakan buat atau gabung ruang lagi.');
+      checkForUpdate(true);
     } else if (room) updateRoom();
   };
 }
@@ -650,6 +674,7 @@ function selectAvatar(id) {
 }
 
 document.addEventListener('click', event => {
+  if (updates.blocked) return;
   const roster = app.querySelector('.lobby-roster[open]');
   if (roster && !roster.contains(event.target)) roster.open = false;
   const button = event.target.closest('[data-act]');
@@ -695,7 +720,7 @@ document.addEventListener('submit', async event => {
   const form = event.target.closest('[data-form]');
   if (!form) return;
   event.preventDefault();
-  if (busy) return;
+  if (busy || updates.blocked) return;
   unlockSound();
   const data = Object.fromEntries(new FormData(form));
   if (android && form.dataset.form === 'android-server') {
@@ -710,6 +735,7 @@ document.addEventListener('submit', async event => {
   busy = true;
   buttons.forEach(b => { b.disabled = true; });
   try {
+    if (!await updates.check()) return;
     if (form.dataset.form === 'solo') {
       connect(await request('create', { ...data, mode: 'solo', bots: Number(data.bots), avatar: profile.avatar }));
     } else {
@@ -728,7 +754,7 @@ document.addEventListener('submit', async event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+  if (updates.blocked || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
       $('dialog').open || screen !== 'room' || room?.phase !== 'playing' ||
       event.target.closest?.('input, select, textarea, [contenteditable]')) return;
   if (event.code === 'Space' && !event.target.closest?.('.slap-menu, .hud-tools')) {
@@ -746,5 +772,18 @@ const cached = stored(sessionStorage, 'bel-buah-session', null);
 const previous = fragment
   ? { code: fragment[1], playerId: fragment[2], key: cached?.playerId === fragment[2] ? cached.key : undefined }
   : cached;
-if (previous?.code && previous?.playerId && (!onlineCode || onlineCode === previous.code)) connect(previous);
+let checkedAtStart = false;
+async function checkForUpdate(force) {
+  if (await updates.check(force) && !checkedAtStart) {
+    checkedAtStart = true;
+    if (previous?.code && previous?.playerId && (!onlineCode || onlineCode === previous.code)) connect(previous);
+  }
+}
+updateDialog.querySelector('button').addEventListener('click', () => checkForUpdate(true));
+window.addEventListener('online', () => checkForUpdate(true));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkForUpdate(false);
+});
+checkForUpdate(true);
+setInterval(() => checkForUpdate(true), 60_000);
 setInterval(clock, 120);

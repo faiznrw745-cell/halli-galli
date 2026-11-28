@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#171615">
   <meta name="description" content="Permainan refleks kartu buah dengan arena 3D. Main solo atau undang teman.">
   <title>Bel Buah</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="icon" type="image/png" href="./assets/bel-buah-icon.png">
+  <link rel="stylesheet" href="./style.css?v=11">
   <link rel="stylesheet" href="./arena.css?v=10">
-  <script type="module" src="./app.js?v=10"></script>
+  <script type="module" src="./app.js?v=11"></script>
 </head>
 <body>
   <div class="shell">
@@ -30,6 +30,12 @@
   <dialog id="dialog">
     <div class="dialog-top"><h2 id="dialog-title"></h2><button type="button" class="quiet" data-act="close-dialog" aria-label="Tutup">✕</button></div>
     <div id="dialog-body"></div>
+  </dialog>
+  <dialog id="update-dialog" aria-labelledby="update-title">
+    <h2 id="update-title">Memeriksa versi game</h2>
+    <p role="status"></p>
+    <a class="primary" rel="noreferrer" hidden></a>
+    <button type="button" class="secondary" hidden>Periksa lagi</button>
   </dialog>
   <noscript>Aktifkan JavaScript untuk bermain.</noscript>
 </body>

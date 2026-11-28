@@ -1,6 +1,7 @@
 """Encode the Android manifest as binary XML with framework attribute IDs."""
 
 import struct
+from icon_resources import ICON_ID
 
 PACKAGE = 'id.belbuah.game'
 ACTIVITY = PACKAGE + '.MainActivity'
@@ -12,6 +13,7 @@ ATTRS = {
     'theme': 0x01010000,
     'label': 0x01010001,
     'name': 0x01010003,
+    'icon': 0x01010002,
     'exported': 0x01010010,
     'configChanges': 0x0101001f,
     'minSdkVersion': 0x0101020c,
@@ -51,7 +53,7 @@ def manifest(version_code, version_name):
                 data = raw
             elif isinstance(value, bool):
                 dtype, data = 18, absent if value else 0
-            elif key == 'theme':
+            elif key in ('theme', 'icon'):
                 dtype, data = 1, value
             else:
                 dtype, data = 16, value
@@ -73,7 +75,7 @@ def manifest(version_code, version_name):
     empty('uses-sdk', ('minSdkVersion', MIN_SDK), ('targetSdkVersion', TARGET_SDK))
     empty('uses-permission', ('name', 'android.permission.INTERNET'))
     # Theme.Material.NoActionBar, a built-in Android theme.
-    element('application', [('label', 'Bel Buah'), ('theme', 0x0103022e),
+    element('application', [('label', 'Bel Buah'), ('icon', ICON_ID), ('theme', 0x0103022e),
                             ('usesCleartextTraffic', False), ('allowBackup', False)])
     # Keep the match alive on rotation or when the keyboard changes.
     element('activity', [('name', ACTIVITY), ('exported', True), ('configChanges', 0x4a0)])

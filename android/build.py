@@ -1,6 +1,7 @@
 """Build and verify the Bel Buah APK with Python 3 and a JDK."""
 
 import argparse
+import json
 import hashlib
 import io
 import os
@@ -13,7 +14,8 @@ import zipfile
 
 from activity import activity_dex
 from bundle import page
-from manifest import manifest
+from manifest import PACKAGE, manifest
+from icon_resources import ICON_PATH, icon_table
 
 HERE = Path(__file__).resolve().parent
 MAGIC = b'APK Sig Block 42'
@@ -152,8 +154,14 @@ def verify_apk(apk):
 def build(output, version_code, version_name):
     raw = io.BytesIO()
     with zipfile.ZipFile(raw, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+        # Android requires an uncompressed, four-byte-aligned resource table.
+        table = zipfile.ZipInfo('resources.arsc')
+        padding = -(raw.tell() + 30 + len(table.filename)) % 4
+        table.extra = struct.pack('<HH', 0xd935, padding) + bytes(padding)
+        archive.writestr(table, icon_table(PACKAGE))
+        archive.write(HERE.parent / 'public' / 'assets' / 'bel-buah-icon.png', ICON_PATH)
         archive.writestr('AndroidManifest.xml', manifest(version_code, version_name))
-        archive.writestr('classes.dex', activity_dex())
+        archive.writestr('classes.dex', activity_dex(version_name))
         archive.writestr('assets/bel-buah.html', page().encode('utf-8'))
     signed = sign_apk(raw.getvalue())
     verify_apk(signed)
@@ -166,7 +174,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=HERE / 'dist' / 'Bel_Buah.apk')
     parser.add_argument('--version-code', type=int, default=1)
-    parser.add_argument('--version-name', default='1.0.0')
+    parser.add_argument('--version-name', default=json.loads((HERE.parent / 'package.json').read_text())['version'])
     parser.add_argument('--verify', type=Path, help='Verify an APK created by this builder')
     args = parser.parse_args()
     if args.verify:

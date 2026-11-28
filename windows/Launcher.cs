@@ -54,11 +54,16 @@ internal static class Launcher
                     {
                         if (!client.DownloadString(url).Contains("<title>Bel Buah</title>")) return 3;
                         client.Headers[HttpRequestHeader.ContentType] = "application/json";
+                        client.Headers["X-Bel-Buah-Version"] = typeof(Launcher).Assembly.GetName().Version.ToString(3);
                         var response = client.UploadString(url + "api/create", "{\"mode\":\"solo\",\"name\":\"Uji installer\"}");
                         return response.Contains("\"phase\":\"playing\"") ? 0 : 4;
                     }
                 }
-                using (Process browser = OpenGame(url, online))
+                var gameUrl = new UriBuilder(url);
+                string query = gameUrl.Query.TrimStart('?');
+                gameUrl.Query = (query.Length == 0 ? "" : query + "&") +
+                    "belWindows=" + typeof(Launcher).Assembly.GetName().Version.ToString(3);
+                using (Process browser = OpenGame(gameUrl.Uri.AbsoluteUri, online))
                 {
                     browser.WaitForExit();
                 }

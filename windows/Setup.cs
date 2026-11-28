@@ -165,6 +165,7 @@ internal static class Setup
         var shell=Type.GetTypeFromProgID("WScript.Shell");
         dynamic shortcut=((dynamic)Activator.CreateInstance(shell)).CreateShortcut(Path.Combine(directory,name+".lnk"));
         shortcut.TargetPath=Path.Combine(WindowsPaths.Root,"BelBuah.exe");
+        shortcut.IconLocation=Path.Combine(WindowsPaths.Root,"BelBuah.exe")+",0";
         shortcut.WorkingDirectory=WindowsPaths.Root;
         shortcut.Arguments=args;
         shortcut.Description=name;

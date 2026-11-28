@@ -31,14 +31,15 @@ using System.Reflection;
 "@ | Set-Content -LiteralPath $versionFile -Encoding UTF8
 
     $paths = Join-Path $PSScriptRoot 'WindowsPaths.cs'
+    $icon = Join-Path $PSScriptRoot 'BelBuah.ico'
     $launcher = Join-Path $payload 'BelBuah.exe'
-    Invoke-Compiler '/target:winexe' '/platform:x64' '/optimize+' "/out:$launcher" '/reference:System.Windows.Forms.dll' $versionFile $paths (Join-Path $PSScriptRoot 'Launcher.cs')
+    Invoke-Compiler '/target:winexe' '/platform:x64' '/optimize+' "/out:$launcher" "/win32icon:$icon" '/reference:System.Windows.Forms.dll' $versionFile $paths (Join-Path $PSScriptRoot 'Launcher.cs')
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $scratch 'payload.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($payload,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
     $builtSetup = Join-Path $scratch 'Bel_Buah_Setup_x64.exe'
-    Invoke-Compiler '/target:winexe' '/platform:x64' '/optimize+' "/out:$builtSetup" '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' '/reference:System.IO.Compression.dll' '/reference:System.IO.Compression.FileSystem.dll' '/reference:Microsoft.CSharp.dll' "/resource:$zip,BelBuah.Payload.zip" $versionFile $paths (Join-Path $PSScriptRoot 'Setup.cs')
+    Invoke-Compiler '/target:winexe' '/platform:x64' '/optimize+' "/out:$builtSetup" "/win32icon:$icon" '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' '/reference:System.IO.Compression.dll' '/reference:System.IO.Compression.FileSystem.dll' '/reference:Microsoft.CSharp.dll' "/resource:$zip,BelBuah.Payload.zip" $versionFile $paths (Join-Path $PSScriptRoot 'Setup.cs')
     Copy-Item -LiteralPath $builtSetup -Destination $output -Force
     Get-Item -LiteralPath (Join-Path $output 'Bel_Buah_Setup_x64.exe')
 }

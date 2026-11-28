@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { avatars, rules } from './public/config.js';
 import { createMatchEngine, difficulties, matchState } from './public/match-engine.js';
 import { spawnWalk, walkAxes, stepWalk } from './public/house-layout.js';
+import { GAME_VERSION } from './public/version.js';
 
 const publicDir = fileURLToPath(new URL('./public', import.meta.url));
 const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,6 +15,7 @@ const emptyLifetime = 5 * 60_000;
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml',
+  '.png': 'image/png',
 };
 
 function cookieValue(request, id) {
@@ -313,6 +315,15 @@ export function createGameServer({ makeDeck } = {}) {
     try {
       const url = new URL(request.url, 'http://localhost');
       if (url.pathname.startsWith('/api/')) {
+        if (url.pathname === '/api/version' && request.method === 'GET') {
+          return json(response, 200, { version:GAME_VERSION });
+        }
+        const clientVersion = url.pathname === '/api/events'
+          ? url.searchParams.get('clientVersion') : request.headers['x-bel-buah-version'];
+        if (clientVersion !== GAME_VERSION) {
+          return json(response, 426, { requiredVersion:GAME_VERSION,
+            error:'Update wajib. Muat ulang game atau unduh installer terbaru dari GitHub Releases.' });
+        }
         if (url.pathname === '/api/events' && request.method === 'GET') {
           const room = forCode(url.searchParams.get('code'));
           const player = session(room, url.searchParams.get('key') || cookieValue(request, url.searchParams.get('id')));

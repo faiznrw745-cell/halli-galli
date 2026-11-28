@@ -25,11 +25,12 @@ def uleb(value):
 
 
 class Dex:
-    def __init__(self, activity, parent):
+    def __init__(self, activity, parent, interfaces=()):
         self.activity = activity
         self.parent = parent
         self.strings = set()
-        self.types = {activity, parent}
+        self.interfaces = tuple(interfaces)
+        self.types = {activity, parent, *interfaces}
         self.methods = set()
         self.fields = set()
         self.definitions = {}
@@ -103,7 +104,10 @@ class Dex:
                 map_entries.append((kind, len(offsets), offsets[0]))
             return offsets
 
-        lists = sorted({params for _, params in protos if params})
+        lists = {params for _, params in protos if params}
+        if self.interfaces:
+            lists.add(self.interfaces)
+        lists = sorted(lists)
         type_list_offsets = dict(zip(lists, add_section(
             0x1001, [uints(len(params)) + words(*(ti[p] for p in params)) for params in lists], True)))
         string_offsets = add_section(0x2002, [uleb(len(s)) + s.encode('ascii') + b'\0' for s in strings])
@@ -119,6 +123,15 @@ class Dex:
                     c, d, e, f, g = (regs + [0] * 5)[:5]
                     opcode = {'virtual': 0x6e, 'super': 0x6f, 'direct': 0x70}[op]
                     instructions += words(opcode | len(regs) << 12 | g << 8, mi[target], c | d << 4 | e << 8 | f << 12)
+                elif op in ('virtual-range', 'static'):
+                    target, *regs = args
+                    outgoing = max(outgoing, len(regs))
+                    if op == 'virtual-range':
+                        assert regs == list(range(regs[0], regs[0] + len(regs)))
+                        instructions += words(0x74 | len(regs) << 8, mi[target], regs[0])
+                    else:
+                        assert len(regs) == 1
+                        instructions += words(0x71 | 1 << 12, mi[target], regs[0])
                 elif op == 'new':
                     reg, kind = args
                     instructions += words(0x22 | reg << 8, ti[kind])
@@ -131,6 +144,9 @@ class Dex:
                 elif op == 'literal':
                     reg, value = args
                     instructions += words(0x13 | reg << 8, value)
+                elif op == 'move-object':
+                    dest, source = args
+                    instructions += words(0x07 | dest << 8 | source << 12)
                 elif op == 'object':
                     instructions += words(0x0c | args[0] << 8)
                 elif op == 'result':
@@ -138,11 +154,14 @@ class Dex:
                 elif op == 'if-zero':
                     reg, distance = args
                     instructions += words(0x38 | reg << 8, distance)
+                elif op == 'goto':
+                    instructions += words(0x28 | (args[0] & 0xff) << 8)
                 elif op == 'return':
                     instructions += words(0x0e)
                 else:
                     raise ValueError(f'Unknown instruction {op}')
-            return words(registers, 1 + len(ref[3]), outgoing, 0) + uints(0, len(instructions) // 2) + instructions
+            incoming = 1 + sum(2 if param in ('J', 'D') else 1 for param in ref[3])
+            return words(registers, incoming, outgoing, 0) + uints(0, len(instructions) // 2) + instructions
 
         defined = sorted(self.definitions, key=mi.get)
         codes = dict(zip(defined, add_section(0x2001, [code(ref) for ref in defined], True)))
@@ -176,7 +195,8 @@ class Dex:
             struct.pack_into('<HHI', data, field_ids + index * 8, ti[owner], ti[kind], si[name])
         for index, (owner, name, result, params) in enumerate(methods):
             struct.pack_into('<HHI', data, method_ids + index * 8, ti[owner], pi[result, params], si[name])
-        struct.pack_into('<8I', data, class_defs, ti[self.activity], 1, ti[self.parent], 0,
+        struct.pack_into('<8I', data, class_defs, ti[self.activity], 1, ti[self.parent],
+                         type_list_offsets.get(self.interfaces, 0),
                          0xffffffff, 0, class_off, 0)
 
         data[0:8] = b'dex\n035\0'
@@ -189,7 +209,7 @@ class Dex:
         return bytes(data)
 
 
-def activity_dex():
+def activity_dex(version):
     main = 'L' + ACTIVITY.replace('.', '/') + ';'
     activity = 'Landroid/app/Activity;'
     view = 'Landroid/view/View;'
@@ -201,28 +221,39 @@ def activity_dex():
     client = 'Landroid/webkit/WebViewClient;'
     chrome = 'Landroid/webkit/WebChromeClient;'
     string = 'Ljava/lang/String;'
-    dex = Dex(main, activity)
+    downloader = 'Landroid/webkit/DownloadListener;'
+    manager = 'Landroid/content/res/AssetManager;'
+    stream = 'Ljava/io/InputStream;'
+    scanner = 'Ljava/util/Scanner;'
+    intent = 'Landroid/content/Intent;'
+    uri = 'Landroid/net/Uri;'
+    dex = Dex(main, activity, (downloader,))
     method = dex.method
     field = dex.field('game', web)
-    page = 'file:///android_asset/bel-buah.html'
-    dex.strings.add(page)
+    page = 'bel-buah.html'
+    origin = 'https://appassets.androidplatform.net/'
+    release_prefix = 'https://github.com/faiznrw745-cell/halli-galli/releases/download/latest/'
+    release_cdn = 'https://release-assets.githubusercontent.com/'
+    user_agent = ' BelBuahAndroid/' + version
+    dex.strings.update((page, origin, release_prefix, release_cdn, user_agent,
+                        'UTF-8', '\\A', 'text/html', 'android.intent.action.VIEW'))
 
-    # v3 and v4 are the incoming Activity and Bundle. v0 is the WebView.
+    # v6 and v7 are the incoming Activity and Bundle. v0 is the WebView.
     dex.define(method(main, '<init>'), 0x10001, 1, [
         ('direct', method(activity, '<init>'), 0),
         ('return',),
     ])
-    dex.define(method(main, 'onCreate', 'V', bundle), 4, 5, [
-        ('super', method(activity, 'onCreate', 'V', bundle), 3, 4),
-        ('virtual', method(activity, 'getWindow', window), 3),
+    dex.define(method(main, 'onCreate', 'V', bundle), 4, 8, [
+        ('super', method(activity, 'onCreate', 'V', bundle), 6, 7),
+        ('virtual', method(activity, 'getWindow', window), 6),
         ('object', 1),
         ('virtual', method(window, 'getDecorView', view), 1),
         ('object', 1),
         ('literal', 2, 4102),  # IMMERSIVE_STICKY | FULLSCREEN | HIDE_NAVIGATION
         ('virtual', method(view, 'setSystemUiVisibility', 'V', 'I'), 1, 2),
         ('new', 0, web),
-        ('direct', method(web, '<init>', 'V', context), 0, 3),
-        ('iput', 0, 3, field),
+        ('direct', method(web, '<init>', 'V', context), 0, 6),
+        ('iput', 0, 6, field),
         ('virtual', method(web, 'getSettings', settings), 0),
         ('object', 1),
         ('literal', 2, 1),
@@ -231,15 +262,58 @@ def activity_dex():
         ('literal', 2, 0),
         ('virtual', method(settings, 'setAllowFileAccess', 'V', 'Z'), 1, 2),
         ('virtual', method(settings, 'setAllowContentAccess', 'V', 'Z'), 1, 2),
+        ('virtual', method(settings, 'getUserAgentString', string), 1),
+        ('object', 2),
+        ('string', 3, user_agent),
+        ('virtual', method(string, 'concat', string, string), 2, 3),
+        ('object', 2),
+        ('virtual', method(settings, 'setUserAgentString', 'V', string), 1, 2),
         ('new', 1, client),
         ('direct', method(client, '<init>'), 1),
         ('virtual', method(web, 'setWebViewClient', 'V', client), 0, 1),
         ('new', 1, chrome),
         ('direct', method(chrome, '<init>'), 1),
         ('virtual', method(web, 'setWebChromeClient', 'V', chrome), 0, 1),
-        ('virtual', method(activity, 'setContentView', 'V', view), 3, 0),
-        ('string', 1, page),
-        ('virtual', method(web, 'loadUrl', 'V', string), 0, 1),
+        ('virtual', method(web, 'setDownloadListener', 'V', downloader), 0, 6),
+        ('virtual', method(activity, 'setContentView', 'V', view), 6, 0),
+        ('virtual', method(context, 'getAssets', manager), 6),
+        ('object', 1),
+        ('string', 2, page),
+        ('virtual', method(manager, 'open', stream, string), 1, 2),
+        ('object', 2),
+        ('new', 3, scanner),
+        ('string', 4, 'UTF-8'),
+        ('direct', method(scanner, '<init>', 'V', stream, string), 3, 2, 4),
+        ('string', 4, '\\A'),
+        ('virtual', method(scanner, 'useDelimiter', scanner, string), 3, 4),
+        ('virtual', method(scanner, 'next', string), 3),
+        ('object', 2),
+        ('virtual', method(scanner, 'close'), 3),
+        ('string', 1, origin),
+        ('string', 3, 'text/html'),
+        ('string', 4, 'UTF-8'),
+        ('string', 5, origin),
+        ('virtual-range', method(web, 'loadDataWithBaseURL', 'V', string, string, string, string, string), 0, 1, 2, 3, 4, 5),
+        ('return',),
+    ])
+    # v3 = Activity, v4 = URL. Only externally open known release hosts.
+    dex.define(method(main, 'onDownloadStart', 'V', string, string, string, string, 'J'), 1, 10, [
+        ('string', 0, release_prefix),
+        ('virtual', method(string, 'startsWith', 'Z', string), 4, 0),
+        ('result', 0),
+        ('if-zero', 0, 17),
+        ('static', method(uri, 'parse', uri, string), 4),
+        ('object', 1),
+        ('new', 0, intent),
+        ('string', 2, 'android.intent.action.VIEW'),
+        ('direct', method(intent, '<init>', 'V', string, uri), 0, 2, 1),
+        ('virtual', method(activity, 'startActivity', 'V', intent), 3, 0),
+        ('return',),
+        ('string', 0, release_cdn),
+        ('virtual', method(string, 'startsWith', 'Z', string), 4, 0),
+        ('result', 0),
+        ('if-zero', 0, 3),
+        ('goto', -23),
         ('return',),
     ])
     dex.define(method(main, 'onBackPressed'), 1, 3, [

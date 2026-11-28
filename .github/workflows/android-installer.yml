@@ -40,7 +40,9 @@ jobs:
         run: |
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$tools/apksigner" verify --verbose android/dist/Bel_Buah.apk
-          "$tools/aapt" dump badging android/dist/Bel_Buah.apk
+          badging="$("$tools/aapt" dump badging android/dist/Bel_Buah.apk)"
+          printf '%s\n' "$badging"
+          grep -Eq "^application(-icon-[0-9]+:|:.* icon=)'res/drawable-nodpi/bel_buah[.]png'" <<< "$badging"
           "$tools/dexdump" -f android/dist/Bel_Buah.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -53,6 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload latest android/dist/Bel_Buah.apk --clobber || \
-            gh release create latest --target "$GITHUB_SHA" --title "Bel Buah (Terbaru)" --notes "Installer otomatis terbaru untuk Windows dan Android." android/dist/Bel_Buah.apk || \
-            gh release upload latest android/dist/Bel_Buah.apk --clobber
+          version="$(node -p "require('./package.json').version")"
+          versioned="android/dist/Bel_Buah_Android-v$version.apk"
+          cp android/dist/Bel_Buah.apk "$versioned"
+          gh release upload latest android/dist/Bel_Buah.apk "$versioned" --clobber || \
+            gh release create latest --target "$GITHUB_SHA" --title "Bel Buah (Terbaru)" --notes "Installer otomatis terbaru untuk Windows dan Android." android/dist/Bel_Buah.apk "$versioned" || \
+            gh release upload latest android/dist/Bel_Buah.apk "$versioned" --clobber

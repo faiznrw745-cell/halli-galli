@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import test from 'node:test';
 import { createGameServer } from '../server.mjs';
 import { canStand, houseZone, SPAWNS, stepWalk, walkAxes } from '../public/house-layout.js';
+import { GAME_VERSION } from '../public/version.js';
 
 async function fixture(t, options) {
   const server = createGameServer(options).listen(0, '127.0.0.1');
@@ -19,7 +20,8 @@ async function fixture(t, options) {
     base,
     async post(route, data, status = 200) {
       const response = await fetch(base + 'api/' + route, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bel-Buah-Version': GAME_VERSION },
+        body: JSON.stringify(data),
       });
       if (status === 204) {
         assert.equal(response.status,status);
@@ -34,6 +36,7 @@ async function fixture(t, options) {
       streams.push(controller);
       const query = new URLSearchParams(cookieOnly
         ? { code: player.code, id: player.playerId } : { code: player.code, key: player.key });
+      query.set('clientVersion', GAME_VERSION);
       const response = await fetch(base + 'api/events?' + query, {
         signal: controller.signal, headers: cookieOnly ? { cookie: player.cookie } : {},
       });
@@ -127,6 +130,10 @@ test('solo starts at once and a bot takes its turn', { timeout: 12500 }, async t
   const round = await feed.until(state => state.players.some(p => p.bot && p.card));
   assert.ok(round.flips > 0);
   assert.equal((await fetch(server.base + 'assets/citizen-1.glb', { method: 'HEAD' })).headers.get('content-type'), 'model/gltf-binary');
+  const icon = await fetch(server.base + 'assets/bel-buah-icon.png');
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('content-type'), 'image/png');
+  assert.equal(Buffer.from(await icon.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   await server.post('action', action(player, 'leave'));
 });
 

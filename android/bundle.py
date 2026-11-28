@@ -48,6 +48,8 @@ def page():
     if '</script' in script.lower():
         raise ValueError('The inline script contains an HTML script end tag')
     html = (public / 'index.html').read_text(encoding='utf-8')
+    icon = base64.b64encode((public / 'assets' / 'bel-buah-icon.png').read_bytes()).decode('ascii')
+    html = html.replace('./assets/bel-buah-icon.png', 'data:image/png;base64,' + icon)
     html = re.sub(r'<link rel="stylesheet" href="\./([\w-]+\.css)\?[^"]+">',
                   lambda m: '<style>' + (public / m[1]).read_text(encoding='utf-8') + '</style>', html)
     html = re.sub(r'\s*<script type="module" src="\./app\.js\?[^"]+"></script>', '', html)
