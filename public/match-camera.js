@@ -1,6 +1,7 @@
 import { tableCamera } from './table-layout.js';
+import { SLAP_CONTACT_MS } from './action-timing.js';
 
-export const slapContact = .245;
+export const slapContact = SLAP_CONTACT_MS / 1000;
 
 export function seatedLook(seat, impactAge = Infinity) {
   const {eye,target} = tableCamera(seat);

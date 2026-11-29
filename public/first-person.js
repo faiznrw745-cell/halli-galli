@@ -227,21 +227,20 @@ export class FirstPerson {
     this.shape(this.oval,[...x.map(v=>v*w),0,...y.map(v=>v*length),0,...z.map(v=>v*h),0,...center,1],color);
   }
 
-  hand(side, depth, kind, avatarIndex, narrow, destination, eye) {
+  hand(side, depth, kind, avatarIndex, narrow, destination) {
     const { mix, trs } = this.math;
     const color = skin[avatarIndex] || skin[0], sleeve = sleeves[avatarIndex] || sleeves[0];
     const scale = narrow ? .85 : 1;
-    // Anchor sleeves below the near edge of the first-person view.
-    const start = [eye[0]+side*.47,eye[1]-1.72,eye[2]-.15];
+    const start = [side*(narrow ? .68 : .89),.98,2.55];
     const rest = [side*(narrow ? .57 : .76),TABLE_Y+.06,1.57];
     const tip = destination || [side*.21,TABLE_Y+.14,1.05];
     const palm = mix(rest,tip,depth);
     if (kind === 'press' || kind === 'slap') palm[1] += Math.sin(depth*Math.PI)*(kind === 'slap' ? .35 : .14);
     const wrist = [palm[0]+side*.04,palm[1]-.024,palm[2]+.12];
-    const cuff = mix(wrist,start,.11);
+    const cuff = mix(wrist,start,.24);
     this.limb(start,cuff,.50*scale,.31*scale,sleeve);
-    this.limb(mix(wrist,start,.16),mix(wrist,start,.09),.38*scale,.23*scale,shade('d4b17d'));
-    this.limb(mix(wrist,start,.12),mix(wrist,palm,.65),.22*scale,.15*scale,color);
+    this.limb(mix(wrist,start,.30),mix(wrist,start,.16),.38*scale,.23*scale,shade('d4b17d'));
+    this.limb(mix(wrist,start,.22),mix(wrist,palm,.65),.22*scale,.15*scale,color);
     const angle = side * (.08 + .26*depth);
     this.shape(this.oval,trs(palm,yaw(angle),[.245*scale,.139*scale,.295*scale]),color);
     const joints = [-.072,-.023,.025,.073];

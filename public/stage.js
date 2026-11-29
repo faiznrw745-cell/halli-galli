@@ -4,6 +4,7 @@ import { BELL_Z, TABLE_Y, matchFocalLength, pointInHandFrame, seatPositions } fr
 import { seatedLook } from './match-camera.js';
 import { HouseScene, lobbyProps } from './house-scene.js';
 import { orbitView } from './lobby-camera.js';
+import { CARD_CONTACT_MS, BELL_CONTACT_MS, SLAP_CONTACT_MS } from './action-timing.js';
 
 const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const mix = (a, b, t) => a.map((value, i) => value + t * (b[i] - value));
@@ -160,7 +161,7 @@ function sample(track, time) {
   return path === 'rotation' ? unit(result) : result;
 }
 
-function matrices(asset, clip, time, seated = false) {
+function matrices(asset, clip, time, seated = false, reach) {
   const overrides = new Map();
   for (const track of clip?.tracks || []) {
     if (!overrides.has(track.node)) overrides.set(track.node, {});
@@ -176,7 +177,11 @@ function matrices(asset, clip, time, seated = false) {
     }
     const local = node.matrix || trs(translation, pose.rotation || node.rotation, pose.scale || node.scale);
     const parent = asset.parents[i];
-    return world[i] = parent < 0 ? local : mul(nodeMatrix(parent), local);
+    let matrix = parent < 0 ? local : mul(nodeMatrix(parent), local);
+    if (reach?.bone === node.name) {
+      matrix = mul(trs(reach.offset),matrix);
+    }
+    return world[i] = matrix;
   }
   asset.doc.nodes.forEach((_, i) => nodeMatrix(i));
   return world;
@@ -299,11 +304,11 @@ const matchProps = [
   simple('pov-rack-north', 'bookshelf', 4.32, -4.03, 1.53),
   simple('pov-rack-south', 'bookshelf', -4.38, 4.02, 1.53, Math.PI),
 ];
-const pressTrack = [[0,0],[.30,.93],[.41,1],[.52,.91],[.86,0]];
-const flipTrack = [[0,0],[.12,.78],[.23,1],[.47,0]];
+const pressTrack = [[0,0],[.30,.93],[BELL_CONTACT_MS/1000,1],[.52,.91],[.86,0]];
+const flipTrack = [[0,0],[.12,.78],[CARD_CONTACT_MS/1000,1],[.47,0]];
 const popTrack = [[0,0],[.08,1],[.26,0]];
-const slapTrack = [[0,0],[.13,.18],[.27,1],[.35,.83],[.63,0]];
-const reactionTrack = [[0,0],[.19,0],[.28,1],[.42,-.29],[.66,0]];
+const slapTrack = [[0,0],[.13,.18],[SLAP_CONTACT_MS/1000,1],[.35,.83],[.63,0]];
+const reactionTrack = [[0,0],[SLAP_CONTACT_MS/1000,0],[.33,1],[.45,-.29],[.69,0]];
 
 export class Stage {
   constructor(canvas) {
@@ -455,14 +460,19 @@ export class Stage {
       const placement = mul(trs([x, height+bounce, z], [0, Math.sin(angle/2), 0, Math.cos(angle/2)], [scale, scale, scale]),
         trs([-(min[0]+max[0])/2, -min[1], -(min[2]+max[2])/2]));
       gl.uniformMatrix4fv(u.place, false, placement);
-      const attack = a.clips.get(action?.kind === 'jump' ? 'Armature|Jump' : 'Armature|PressBellRight');
-      const tempo = action?.kind === 'flip' || action?.kind === 'slap' ? .65 : 1;
-      const active = Boolean(action && attack && elapsed >= 0 && elapsed < attack.duration*tempo && !(this.reduce && action.kind==='slap'));
+      const attack = action?.kind === 'jump' ? a.clips.get('Armature|Jump')
+        : action?.kind === 'press' ? a.clips.get('Armature|PressBellRight') : null;
+      const active = Boolean(attack && elapsed >= 0 && elapsed < attack.duration);
       if (action && !active && elapsed > .91) this.poses.delete(item.key);
       const clip = active ? attack : a.clips.get(walk?.moving ? 'Armature|Walk' : 'Armature|Idle');
-      const time = active ? elapsed/tempo : this.reduce ? 0
+      const time = active ? elapsed : this.reduce ? 0
         : (now*(walk?.moving ? .00132 : .001) + item.x*.6 + 20) % (clip?.duration || 1);
-      const world = matrices(a, clip, time,item.seated);
+      const reach = action?.kind === 'flip' ? {
+        bone:'Hand.L', offset:[0,.09,.28].map(value=>value*size[1]*track(elapsed,flipTrack)),
+      } : action?.kind === 'slap' && !this.reduce ? {
+        bone:'Hand.R', offset:[.23,.12,.32].map(value=>value*size[1]*track(elapsed,slapTrack)),
+      } : null;
+      const world = matrices(a, clip, time,item.seated,reach);
       const linked = new Map();
       a.doc.nodes.forEach((node, i) => {
         if (node.mesh === undefined) return;
@@ -483,20 +493,20 @@ export class Stage {
         }
       });
     }
-    if (match && this.pov && this.seats) this.drawAtTable(camera,now,narrow,eye);
+    if (match && this.pov && this.seats) this.drawAtTable(camera,now,narrow);
     if (house && this.house) this.house.tags(this.housePlayers,this.houseSelf,this.housePoses,p => project(camera,p),
       id=>now-(this.reactions.get(id)??-Infinity)<680);
     for (const [id,time] of this.reactions) if (now-time>800) this.reactions.delete(id);
   }
 
-  drawAtTable(camera, now, narrow, eye) {
+  drawAtTable(camera, now, narrow) {
     const { local, opponents } = this.seats;
     const stage = this.canvas.parentElement;
     const labels = stage.querySelector('.table-labels');
     const bellAsset = this.ready.get('bell');
     const bellTop = TABLE_Y + .015 + (bellAsset ? .44*bellAsset.bounds.size[1]/bellAsset.bounds.size[0] : .242);
     const elapsed = id => (now-(this.poses.get(id)?.start ?? -Infinity))/1000;
-    const isFlip = id => this.poses.get(id)?.kind === 'flip';
+    const cardRise = id => this.poses.get(id)?.kind === 'flip' ? track(elapsed(id)-CARD_CONTACT_MS/1000,popTrack) : 0;
     stage.classList.toggle('pov-active',Boolean(bellAsset));
     const ids = new Set(opponents.map(({player}) => player.id));
     for (const [id,element] of this.pov.tags) {
@@ -506,9 +516,10 @@ export class Stage {
     this.gl.uniform1i(this.uniform.skinning,false);
     for (const seat of opponents) {
       const {player,x,z} = seat;
-      this.pov.card(player.card,seat,false,isFlip(player.id) ? track(elapsed(player.id),popTrack) : 0);
+      this.pov.card(player.card,seat,false,cardRise(player.id));
       const label = this.pov.label(player.id,labels);
-      const reacted = now-(this.reactions.get(player.id)??-Infinity)<680;
+      const reactionAge = now-(this.reactions.get(player.id)??-Infinity);
+      const reacted = reactionAge >= SLAP_CONTACT_MS && reactionAge < 780;
       const text = reacted ? '✦ '+player.name : player.name;
       if (label.textContent !== text) label.textContent = text;
       label.classList.toggle('turn',player.id === this.currentTurn);
@@ -523,20 +534,15 @@ export class Stage {
     const kind = action?.kind || 'press';
     const travel = this.reduce && kind==='slap' ? 0 : track(elapsed(player.id),kind==='flip'?flipTrack:kind==='slap'?slapTrack:pressTrack);
     const avatarIndex = avatars.findIndex(a => a.id === player.avatar);
-    this.pov.card(player.card,local,true,kind==='flip'?track(elapsed(player.id),popTrack):0);
-    const patch = opponents.find(({player}) => player.id === action?.target);
+    this.pov.card(player.card,local,true,cardRise(player.id));
+    const opponent = opponents.find(({player}) => player.id === action?.target);
     const goal = kind==='flip' ? pointInHandFrame(local,local.cardX,TABLE_Y+.14,local.cardZ) :
-      kind==='slap' && patch ? pointInHandFrame(local,patch.x*.78,1.70,patch.z*.78) :
+      kind==='slap' && opponent ? [Math.sign(pointInHandFrame(local,opponent.x,0,opponent.z)[0])*.64,1.48,1.04] :
       pointInHandFrame(local,local.outX*.21,bellTop,BELL_Z+local.outZ*.21);
-    if (kind==='slap') {
-      goal[0] = Math.max(-1.45,Math.min(1.45,goal[0]));
-      goal[2] = Math.max(.35,goal[2]);
-    }
     this.pov.frame=trs([local.x-local.outX*1.98,0,local.z-local.outZ*1.98],
       [0,Math.sin((local.yaw+Math.PI)*.5),0,Math.cos((local.yaw+Math.PI)*.5)]);
-    const handEye = pointInHandFrame(local,...eye);
-    this.pov.hand(-1,kind==='flip'?travel:0,kind,avatarIndex,narrow,goal,handEye);
-    this.pov.hand(1,kind!=='flip'?travel:0,kind,avatarIndex,narrow,goal,handEye);
+    this.pov.hand(-1,kind==='flip'?travel:0,kind,avatarIndex,narrow,goal);
+    this.pov.hand(1,kind!=='flip'?travel:0,kind,avatarIndex,narrow,goal);
     this.pov.frame=null;
     if (elapsed(player.id) > .91) this.poses.delete(player.id);
   }

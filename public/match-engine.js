@@ -70,15 +70,16 @@ export function createMatchEngine({ live, schedule, cancel, publish, randomInt, 
     clearPlayTimers(room);
     room.turn = player.id;
     room.revealAt = Date.now() + pause;
-    room.deadline = room.revealAt + rules.turnMs;
-    const delay = player.bot ? pause + 1480 + randomInt(430) : pause + rules.turnMs;
+    let delay = player.bot ? pause + 1480 + randomInt(430) : pause + rules.turnMs;
+    const bellDelay = room.mode === 'solo' ? scheduleBotBell(room) : null;
+    if (player.bot && bellDelay !== null) delay = Math.max(delay, bellDelay + 100);
+    room.deadline = room.revealAt - pause + delay;
     const expected = room.version;
     room.turnTimer = schedule(() => {
       if (live(room) && room.phase === 'playing' && room.version === expected && room.turn === player.id) {
         flip(room, player);
       }
     }, delay);
-    if (room.mode === 'solo') scheduleBotBell(room);
   }
 
   function flip(room, player) {
@@ -87,15 +88,18 @@ export function createMatchEngine({ live, schedule, cancel, publish, randomInt, 
     room.flips++;
     room.version++;
     record(room, 'flip', player);
-    selectTurn(room, nextAfter(room, player), room.flips === rules.flips ? 1500 : 520);
     if (room.flips === rules.flips) {
-      cancel(room.turnTimer);
-      room.deadline = Date.now() + 4800;
+      clearPlayTimers(room);
+      if (!hits(room).length) return end(room);
+      room.turn = null;
+      room.revealAt = Date.now();
+      room.deadline = room.revealAt + 4800;
       const expected = room.version;
       room.turnTimer = schedule(() => {
         if (live(room) && room.phase === 'playing' && room.version === expected) end(room);
       }, 4800);
-    }
+      if (room.mode === 'solo') scheduleBotBell(room);
+    } else selectTurn(room, nextAfter(room, player));
     publish(room);
   }
 
@@ -122,15 +126,17 @@ export function createMatchEngine({ live, schedule, cancel, publish, randomInt, 
   }
 
   function scheduleBotBell(room) {
-    if (!hits(room).length) return;
+    if (!hits(room).length) return null;
     const difficulty = difficulties[room.difficulty];
     const bots = room.players.filter(p => p.bot && p.lockUntil <= Date.now() && Math.random() >= difficulty.skip);
-    if (!bots.length) return;
+    if (!bots.length) return null;
     const expected = room.version;
     const player = bots[randomInt(bots.length)];
+    const delay = difficulty.min + randomInt(difficulty.spread);
     room.botTimer = schedule(() => {
       if (live(room) && room.phase === 'playing' && room.version === expected && hits(room).length) ring(room, player);
-    }, difficulty.min + randomInt(difficulty.spread));
+    }, delay);
+    return delay;
   }
 
   return { begin, clearPlayTimers, end, flip, nextAfter, record, ring, selectTurn };

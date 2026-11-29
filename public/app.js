@@ -5,6 +5,7 @@ import { rankPlayers } from './table-layout.js';
 import { TurnCue, slapContact } from './match-camera.js';
 import { GAME_VERSION, isVersion } from './version.js';
 import { updateGate } from './update-gate.js';
+import { CARD_CONTACT_MS, BELL_CONTACT_MS } from './action-timing.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -28,7 +29,7 @@ let connected = false, busy = false, eventSeen = 0, pingTimer, audio;
 let clockOffset = 0;
 let soundOn = stored(localStorage, 'bel-buah-sound', true);
 let arenaFullscreen = false;
-let turnCue = null, turnCueTimer, slapNoise;
+let turnCue = null, turnCueTimer, slapNoise, bellFeedbackTimer, matchVisualTimer = null;
 const windowsVersion = new URLSearchParams(location.search).get('belWindows');
 const desktopVersion = isVersion(windowsVersion) ? windowsVersion : stored(sessionStorage,'bel-buah-windows',null);
 if (isVersion(windowsVersion)) store(sessionStorage,'bel-buah-windows',windowsVersion);
@@ -440,24 +441,55 @@ function updateMatch() {
   $('events').textContent = latest ? logMessage(latest) : '';
   updateSlapMenu();
   stage?.set('match', room.players, { player: session.playerId, turn: room.turn });
-  for (const event of room.events) {
-    if (event.id <= eventSeen) continue;
-    if (event.type === 'flip') stage?.gesture(event.player, 'flip');
-    if (event.type === 'hit' || event.type === 'miss') {
-      stage?.gesture(event.player);
-      tone(event.type);
-      const b = $('bell');
-      b.classList.remove('hit', 'miss');
-      void b.offsetWidth;
-      b.classList.add(event.type);
-    }
-    eventSeen = event.id;
-  }
   clock();
 }
 
+function ringFeedback(type) {
+  tone(type);
+  const bellButton = $('bell');
+  if (!bellButton) return;
+  bellButton.classList.remove('hit','miss');
+  void bellButton.offsetWidth;
+  bellButton.classList.add(type);
+}
+
+function syncMatchVisuals() {
+  const action = room.events.findLast(event => event.id > eventSeen &&
+    (event.type === 'flip' || event.type === 'hit' || event.type === 'miss'));
+  eventSeen = room.events.at(-1)?.id ?? eventSeen;
+  if (!action) return false;
+  const flip = action.type === 'flip';
+  if (!stage?.gl) {
+    if (!flip) ringFeedback(action.type);
+    return false;
+  }
+  if (action.type === 'miss') {
+    stage.gesture(action.player);
+    clearTimeout(bellFeedbackTimer);
+    bellFeedbackTimer = setTimeout(() => ringFeedback('miss'),BELL_CONTACT_MS);
+    return false;
+  }
+  clearTimeout(bellFeedbackTimer);
+  clearTimeout(matchVisualTimer);
+  stage.gesture(action.player,flip ? 'flip' : 'press');
+  matchVisualTimer = setTimeout(() => {
+    matchVisualTimer = null;
+    if (!flip) ringFeedback(action.type);
+    if (flip && room.phase === 'ended') {
+      updateMatch();
+      matchVisualTimer = setTimeout(() => {
+        matchVisualTimer = null;
+        updateRoom();
+      },180);
+    } else updateRoom();
+  },flip ? CARD_CONTACT_MS : BELL_CONTACT_MS);
+  $('flip').disabled = $('bell').disabled = true;
+  $('turn-cue').hidden = true;
+  return true;
+}
+
 function clock() {
-  if (screen !== 'room' || room?.phase !== 'playing' || !$('bell')) return;
+  if (matchVisualTimer !== null || screen !== 'room' || room?.phase !== 'playing' || !$('bell')) return;
   const now = Date.now() + clockOffset, me = room.players.find(p => p.id === session?.playerId);
   if (!me) return;
   const turn = room.players.find(p => p.id === room.turn);
@@ -482,16 +514,21 @@ function clock() {
   if (caption.textContent !== nextCaption) caption.textContent = nextCaption;
   const label = final ? 'Kesempatan bel terakhir' : turn?.id === me.id ? 'Giliranmu' : `Giliran ${turn?.name || 'pemain'}`;
   if ($('turn-label').textContent !== label) $('turn-label').textContent = label;
-  $('turn-progress').style.width = (100 * Math.max(0, Math.min(1, (room.deadline - now) / (final ? 4800 : rules.turnMs)))) + '%';
+  const duration = Math.max(1,room.deadline - room.revealAt);
+  $('turn-progress').style.width = (100 * Math.max(0, Math.min(1, (room.deadline - now) / duration))) + '%';
 }
 
 function clearTurnCue() {
   turnCue=null;
   clearTimeout(turnCueTimer);
+  clearTimeout(bellFeedbackTimer);
+  clearTimeout(matchVisualTimer);
+  matchVisualTimer = null;
 }
 
 function updateRoom() {
   if (!room || !session) return;
+  if (roomPhase === 'playing' && (syncMatchVisuals() || matchVisualTimer !== null)) return;
   const needsLayout = screen !== 'room' || roomPhase !== room.phase;
   if (needsLayout) {
     clearTurnCue();
@@ -516,9 +553,11 @@ function updateRoom() {
     }
   }
   if (room.phase === 'lobby') updateLobby();
-  if (room.phase === 'playing') updateMatch();
+  if (room.phase === 'playing') {
+    eventSeen = room.events.at(-1)?.id ?? eventSeen;
+    updateMatch();
+  }
   if (room.phase === 'ended') {
-    for (const event of room.events) if (event.id > eventSeen && event.type === 'hit') tone('hit');
     eventSeen = room.events.at(-1)?.id || eventSeen;
     if (!needsLayout) app.innerHTML = resultView();
   }
@@ -600,6 +639,7 @@ function connect(info) {
 }
 
 function clearSession() {
+  clearTurnCue();
   stream?.close();
   stream = room = session = roomPhase = null;
   connected = false;
@@ -609,6 +649,7 @@ function clearSession() {
 
 async function act(action,extra = {}) {
   if (!session) return;
+  if (matchVisualTimer !== null && (action === 'flip' || action === 'bell')) return;
   try {
     await request('action', { ...session, ...extra, action, version: room?.version });
   } catch (error) { toast(error.message); }
@@ -709,7 +750,6 @@ document.addEventListener('click', event => {
       act('slap',{target:button.dataset.player});
       break;
     case 'bell':
-      tone('press');
       act('bell');
       break;
     default: act(action);
