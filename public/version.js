@@ -1,9 +1,9 @@
-export const GAME_VERSION = '1.1.3';
+export const GAME_VERSION = '1.1.4';
 export const RELEASE_API = 'https://api.github.com/repos/faiznrw745-cell/halli-galli/releases/tags/latest';
 const downloads = 'https://github.com/faiznrw745-cell/halli-galli/releases/download/latest/';
 const assetNames = {
   android: ['Bel_Buah_Android-v', '.apk'],
-  windows: ['Bel_Buah_Windows-v', '.exe'],
+  windows: ['Bel_Buah_Windows-v', '.zip'],
 };
 
 export function isVersion(value) {

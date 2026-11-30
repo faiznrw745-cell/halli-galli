@@ -32,8 +32,11 @@ export function updateGate({ screen, native, storage, onBlock }) {
         try { storage.setItem(storedVersion,version); } catch {}
       }
       if (compareVersions(required,current) <= 0) return;
-      show('Versi ' + required + ' tersedia. Pasang versi terbaru untuk melanjutkan.',
-        platform === 'android' ? 'Unduh APK terbaru' : 'Unduh installer Windows', releaseDownload(platform,required));
+      const android = platform === 'android';
+      show('Versi ' + required + ' tersedia. ' + (android
+        ? 'Pasang APK terbaru untuk melanjutkan.'
+        : 'Ekstrak ZIP terbaru lalu jalankan Mulai_Bel_Buah.cmd dari folder baru.'),
+        android ? 'Unduh APK terbaru' : 'Unduh ZIP Windows', releaseDownload(platform,required));
     } else {
       if (compareVersions(version,GAME_VERSION) <= 0) return;
       const page = new URL(location.href);

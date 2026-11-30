@@ -1,4 +1,5 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 where node >nul 2>&1
 if errorlevel 1 (
@@ -6,6 +7,5 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-echo Buka http://localhost:3000 di browser. Tekan Ctrl+C untuk menutup server.
-node server.mjs
+node windows/start-local.mjs
 if errorlevel 1 pause

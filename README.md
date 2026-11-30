@@ -8,24 +8,18 @@ Unduh langsung aplikasi siap pakai:
 
 | Platform | File | Persyaratan |
 |---|---|---|
-| **Windows** | [Bel_Buah_Setup_x64.exe](https://github.com/faiznrw745-cell/halli-galli/releases/latest/download/Bel_Buah_Setup_x64.exe) | Windows 64-bit |
+| **Windows** | [Bel_Buah_Windows.zip](https://github.com/faiznrw745-cell/halli-galli/releases/download/latest/Bel_Buah_Windows.zip) | Node.js 22 atau lebih baru dan browser modern |
 | **Android** | [Bel_Buah.apk](https://github.com/faiznrw745-cell/halli-galli/releases/latest/download/Bel_Buah.apk) | Android 8.0 atau lebih baru |
 
 Lihat semua versi rilis di halaman [GitHub Releases](https://github.com/faiznrw745-cell/halli-galli/releases).
 
 ## Menjalankan di Windows
 
-Jalankan **Bel_Buah_Setup_x64.exe** di Windows 64-bit. Setup menyiapkan pintasan **Bel Buah** dan **Bel Buah Online**. Jika Node.js 22+ belum terpasang, setup mengunduh Node.js sekali dari situs resmi dan memeriksa SHA-256. Aplikasi memakai jendela Microsoft Edge (atau Google Chrome).
+1. Ekstrak ZIP dan pasang [Node.js](https://nodejs.org/) versi 22 atau lebih baru dari situs resminya.
+2. Klik dua kali **Mulai_Bel_Buah.cmd**. Buka alamat yang tercetak di terminal di Edge, Chrome, atau browser modern lainnya. Biarkan terminal terbuka selama bermain.
+3. Untuk Play Together beda jaringan, buka alamat HTTPS server Bel Buah yang sama dengan temanmu.
 
-- **Bel Buah** membuka game dan menjalankan server lokal otomatis. Pilih **Single Player** untuk bermain melawan bot setelah pemeriksaan versi saat aplikasi dibuka.
-- **Bel Buah Online** meminta alamat HTTPS server game yang kamu pakai bersama teman. Jika belum ada server yang di-host, jalankan game secara lokal terlebih dahulu.
-- Untuk memperbarui aplikasi, tutup jendela game lalu pasang installer baru. Untuk mencopotnya, buka **Settings → Apps → Installed apps → Bel Buah**.
-
-Jika kamu ingin menjalankan langsung dari kode sumber:
-
-1. Ekstrak ZIP dan pasang [Node.js](https://nodejs.org/) versi 22 atau lebih baru jika belum ada.
-2. Buka folder Bel_Buah, lalu klik dua kali **Mulai_Bel_Buah.cmd**. Alternatifnya, buka terminal di folder dan jalankan `npm start`.
-3. Buka **http://localhost:3000** di browser. Biarkan terminal server berjalan selama bermain.
+Untuk memperbarui game, tutup terminal lama dan ekstrak ZIP baru ke folder baru. Jika Microsoft Defender mengarantina installer EXE lama, biarkan di karantina. Paket Windows baru berisi kode sumber dan aset game. Node.js dipasang secara terpisah.
 
 Semua aset 3D sudah ikut dalam ZIP. Server berjalan tanpa paket npm tambahan atau basis data. Gunakan Chrome, Edge, atau browser modern dengan WebGL 2 agar avatar dan arena tampil. Permainan kartu tetap dapat digunakan bila WebGL 2 tidak tersedia.
 
@@ -53,11 +47,11 @@ Ruang, skor, dan deck disimpan di memori server selama proses berjalan. Jika ser
 - Saat kartu sudah boleh dibuka pada giliranmu, banner **Giliranmu!** dan bunyi pendek muncul. Tombol **Suara** di atas arena mengatur efek suara.
 - Menu **Tampar** memutar emote dan efek suara kartun pada pemain yang dipilih. Kamera pemain yang terkena bergoyang singkat saat pertandingan. Pengaturan pengurangan gerakan sistem menonaktifkan goyangan kamera. Di lobi, dekati avatar pemain itu dulu.
 
-## Build installer dari repository
+## Build paket Windows dari repository
 
-Masukkan isi folder kode ke akar repository, termasuk folder tersembunyi `.github`. Setelah push ke `main` atau `master`, buka **Actions → Windows installer → Artifacts → Bel-Buah-Windows-x64**. Workflow menjalankan tes sebelum membuat installer. Kamu juga bisa menjalankan workflow secara manual dari tab Actions.
+Setelah push ke `main` atau `master`, buka **Actions → Windows ZIP → Artifacts → Bel-Buah-Windows-ZIP**. Workflow menjalankan tes, membuat ZIP, dan menguji mode Solo dari isi ZIP yang sudah diekstrak sebelum mengunggahnya.
 
-Untuk build di Windows, jalankan `.\windows\Build-Installer.ps1` di PowerShell. Hasilnya ada di `dist\Bel_Buah_Setup_x64.exe`. Nomor versi installer mengikuti `package.json`. File keluaran build tidak perlu dimasukkan ke Git.
+Untuk membuat ZIP secara lokal, jalankan `python windows/build-source-zip.py`. Hasilnya ada di `dist/Bel_Buah_Windows.zip`. Versi paket mengikuti `package.json`.
 
 ## Android
 
@@ -65,13 +59,14 @@ Pasang `Bel_Buah.apk` di Android 8.0 atau lebih baru. Buka **Single Player** unt
 
 Untuk build lokal, siapkan Python 3 dan JDK 21, lalu jalankan `python android/build.py`. Hasilnya ada di `android/dist/Bel_Buah.apk`. Setelah push ke `main` atau `master`, APK juga tersedia di **Actions → Android installer → Artifacts → Bel-Buah-Android**. Workflow memeriksa APK dengan Android SDK.
 
-Untuk memasang pembaruan di atas aplikasi yang sudah ada, gunakan keystore yang sama dan naikkan `--version-code`. Build pertama menyimpan keystore PKCS#12 dengan alias `bel-buah` dan kata sandinya di `android/.signing/`. Simpan keduanya secara privat. Untuk build GitHub yang bisa memperbarui APK terpasang, isi repository secrets `BEL_BUAH_ANDROID_KEYSTORE_BASE64` dengan keystore yang sama dalam Base64 dan `BEL_BUAH_ANDROID_PASSWORD` dengan kata sandinya. Build GitHub tanpa secrets menghasilkan APK uji dengan kunci baru.
+Untuk memasang pembaruan di atas aplikasi yang sudah ada, gunakan keystore yang sama dan naikkan `--version-code`. Build pertama menyimpan keystore PKCS#12 dengan alias `bel-buah` dan kata sandinya di `android/.signing/`. Simpan keduanya secara privat. Untuk build GitHub yang bisa memperbarui APK terpasang, isi repository secrets `BEL_BUAH_ANDROID_KEYSTORE_BASE64` dengan keystore yang sama dalam Base64 dan `BEL_BUAH_ANDROID_PASSWORD` dengan kata sandinya. Build GitHub tanpa secrets menghasilkan APK uji dengan kunci sementara yang tersedia di Artifacts. Publikasi ke Releases memerlukan kedua secrets.
 
 ## Update wajib
 
-- Saat Windows atau Android dibuka, game memeriksa versi dari installer yang sudah selesai diunggah ke [GitHub Releases](https://github.com/faiznrw745-cell/halli-galli/releases/tag/latest). Gunakan internet saat membuka aplikasi. Setelah pemeriksaan berhasil, Solo bisa diteruskan tanpa koneksi pada sesi yang sama.
-- Game mengecek ulang setiap menit. Jika ada versi yang lebih baru untuk perangkatmu, pertandingan dan menu dikunci sampai pemain memasang installer dari tombol unduh. Pengguna web memilih **Muat ulang game** ketika server sudah memakai versi yang lebih baru.
-- Saat merilis pembaruan wajib, naikkan nomor yang sama di `package.json` dan `public/version.js`. Lalu push ke `main` agar Actions menerbitkan installer dengan nama yang memuat versi. Untuk web dan multiplayer, deploy kode tersebut ke server Node.js yang dipakai pemain. Untuk Android, simpan dan pakai kembali keystore penandatanganan yang sama di setiap rilis.
+- Game memeriksa versi terbaru dari [GitHub Releases](https://github.com/faiznrw745-cell/halli-galli/releases/tag/latest). Setelah pemeriksaan berhasil, Solo bisa diteruskan tanpa koneksi pada sesi yang sama.
+- Game mengecek ulang setiap menit. Jika ada versi terbaru, menu dan pertandingan dikunci sampai pemain membuka versi baru. Pemain Windows mengunduh ZIP, pemain Android memasang APK, dan pemain web memilih **Muat ulang game** setelah server memakai versi terbaru.
+- Naikkan versi di `package.json` dan `public/version.js` sebelum merilis. Push ke `main` agar Actions memublikasikan paket. Untuk web dan multiplayer, deploy kode ke server Node.js. Rilis Android memerlukan kedua secret penandatanganan dengan keystore yang sama dari rilis sebelumnya.
+- Pengguna installer EXE perlu beralih satu kali ke paket ZIP karena updater di EXE lama hanya mengenali rilis EXE.
 - Fitur ini dimulai di versi 1.1.0. Pemain yang sudah memasang versi sebelumnya perlu mengunduh installer baru satu kali untuk menerima pemberitahuan berikutnya. Server yang sudah diperbarui menolak permintaan pertandingan dari klien web lama.
 
 ## Kredit

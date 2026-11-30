@@ -28,7 +28,7 @@ jobs:
       - name: Build APK
         shell: bash
         run: |
-          if [[ -n "$BEL_BUAH_ANDROID_KEYSTORE_BASE64" ]]; then
+          if [[ -n "$BEL_BUAH_ANDROID_KEYSTORE_BASE64" && -n "$BEL_BUAH_ANDROID_PASSWORD" ]]; then
             umask 077
             export BEL_BUAH_ANDROID_KEYSTORE="$RUNNER_TEMP/bel-buah.p12"
             printf '%s' "$BEL_BUAH_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$BEL_BUAH_ANDROID_KEYSTORE"
@@ -50,7 +50,9 @@ jobs:
           path: android/dist/Bel_Buah.apk
           if-no-files-found: error
       - name: Publish to GitHub Release
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        if: |
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
+          env.BEL_BUAH_ANDROID_KEYSTORE_BASE64 != '' && env.BEL_BUAH_ANDROID_PASSWORD != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

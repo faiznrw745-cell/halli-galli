@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createGameServer } from '../server.mjs';
 import { updateGate } from '../public/update-gate.js';
-import { GAME_VERSION, releaseVersion } from '../public/version.js';
+import { GAME_VERSION, releaseDownload, releaseVersion } from '../public/version.js';
 
 test('build version and client version agree', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url)));
@@ -17,10 +17,12 @@ test('detects the newest completed installer for the current platform', () => {
   const assets = [
     asset('Bel_Buah_Android-v1.2.13.apk'), asset('Bel_Buah_Android-v1.10.0.apk'),
     asset('Bel_Buah_Android-v2.0.0.apk','starter'), asset('Bel_Buah_Windows-v9.0.0.exe'),
+    asset('Bel_Buah_Windows-v1.1.4.zip'), asset('Bel_Buah_Windows-v3.0.0.zip','starter'),
     asset('Bel_Buah.apk'), asset('Bel_Buah_Android-v4.0.0.exe'),
   ];
   assert.equal(releaseVersion(assets,'android'),'1.10.0');
-  assert.equal(releaseVersion(assets,'windows'),'9.0.0');
+  assert.equal(releaseVersion(assets,'windows'),'1.1.4');
+  assert.match(releaseDownload('windows','1.1.4'),/\/Bel_Buah_Windows-v1\.1\.4\.zip$/);
 });
 
 test('the web server rejects gameplay from old browser versions', async t => {
