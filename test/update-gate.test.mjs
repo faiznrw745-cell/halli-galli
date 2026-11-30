@@ -72,6 +72,12 @@ test('a native player is blocked when a newer installer appears and after a rest
   screen.dispatchEvent(cancel);
   assert.equal(cancel.defaultPrevented,true);
   const restart = updateGate({ screen:makeScreen(), storage, native, onBlock() {} });
+  let initialized = false;
+  let wasInitialized;
+  updateGate({ screen:makeScreen(), storage, native, onBlock:() => { wasInitialized = initialized; } });
+  initialized = true;
+  await Promise.resolve();
+  assert.equal(wasInitialized,true);
   network = false;
   assert.equal(await restart.check(true),false);
   assert.equal(restart.blocked,true);

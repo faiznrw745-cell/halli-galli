@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+def gameVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def versionParts = gameVersion.split('[.]')*.toInteger()
+if (versionParts.size() != 3 || versionParts.any { it < 0 || it > 999 }) {
+    throw new GradleException('Versi Bel Buah harus berbentuk X.Y.Z (0 hingga 999 per angka).')
+}
+def releaseKey = providers.environmentVariable('BEL_BUAH_ANDROID_KEYSTORE').orNull
+def releasePassword = providers.environmentVariable('BEL_BUAH_ANDROID_PASSWORD').orNull
+if ((releaseKey == null) != (releasePassword == null)) {
+    throw new GradleException('Konfigurasikan lokasi dan kata sandi keystore secara bersamaan.')
+}
+
+android {
+    namespace 'id.belbuah.game'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'id.belbuah.game'
+        minSdk 26
+        targetSdk 35
+        versionName gameVersion
+        versionCode versionParts[0] * 1000000 + versionParts[1] * 1000 + versionParts[2]
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    signingConfigs {
+        if (releaseKey != null) {
+            release {
+                storeFile file(releaseKey)
+                storeType 'PKCS12'
+                storePassword releasePassword
+                keyAlias 'bel-buah'
+                keyPassword releasePassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (releaseKey != null) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets {
+        main.assets.srcDir(layout.buildDirectory.dir('generated/game-assets'))
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+def gameAssets = tasks.register('stageGameAssets', Sync) {
+    into layout.buildDirectory.dir('generated/game-assets')
+    into('public') {
+        from(rootProject.file('../public')) { exclude 'index.html' }
+    }
+    into('public') {
+        from(rootProject.file('../public/index.html')) {
+            filter { line -> line.replaceFirst('src="\\./app\\.js[^"]*"', 'src="../android/start.js"') }
+        }
+        filteringCharset = 'UTF-8'
+    }
+    into('android') {
+        from rootProject.files('start.js','solo.js','online.js')
+    }
+}
+tasks.named('preBuild') { dependsOn(gameAssets) }

@@ -53,13 +53,24 @@ Setelah push ke `main` atau `master`, buka **Actions → Windows ZIP → Artifac
 
 Untuk membuat ZIP secara lokal, jalankan `python windows/build-source-zip.py`. Hasilnya ada di `dist/Bel_Buah_Windows.zip`. Versi paket mengikuti `package.json`.
 
+### Migrasi dari repo 1.1.x
+
+Salin isi folder `Kode_Bel_Buah` dari paket 1.2.0 ke akar repo. Hapus berkas build lama berikut dari repo agar hanya ada satu jalur build per platform:
+
+- Windows: `windows/Build-Installer.ps1`, `windows/Launcher.cs`, `windows/Setup.cs`, `windows/WindowsPaths.cs`, dan `windows/desktop-server.mjs`.
+- Android: `android/ApkSigning.java`, `android/activity.py`, `android/build.py`, `android/bundle.py`, `android/icon_resources.py`, dan `android/manifest.py`.
+
+Simpan keystore rilis Android yang sudah digunakan. Setelah workflow ZIP berhasil, pemilik repo dapat menarik aset EXE lama dari GitHub Releases. Tautan unduhan Windows pada README sekarang mengarah ke ZIP.
+
 ## Android
 
 Pasang `Bel_Buah.apk` di Android 8.0 atau lebih baru. Buka **Single Player** untuk bermain melawan bot setelah pemeriksaan versi saat aplikasi dibuka. Untuk **Play Together**, masukkan alamat HTTPS server Bel Buah yang sama dengan temanmu. Setelah server terbuka, pilih **Play Together** untuk membuat ruang atau memasukkan kode. Server Node.js harus bisa dijangkau dari internet agar pemain di jaringan berbeda bisa bergabung.
 
-Untuk build lokal, siapkan Python 3 dan JDK 21, lalu jalankan `python android/build.py`. Hasilnya ada di `android/dist/Bel_Buah.apk`. Setelah push ke `main` atau `master`, APK juga tersedia di **Actions → Android installer → Artifacts → Bel-Buah-Android**. Workflow memeriksa APK dengan Android SDK.
+Untuk pengembangan lokal, buka folder `android` di Android Studio atau jalankan `gradle -p android :app:assembleDebug` dari akar repo dengan JDK 17, Gradle 8.11.1, dan Android SDK 35. Hasil uji ada di `android/app/build/outputs/apk/debug/`.
 
-Untuk memasang pembaruan di atas aplikasi yang sudah ada, gunakan keystore yang sama dan naikkan `--version-code`. Build pertama menyimpan keystore PKCS#12 dengan alias `bel-buah` dan kata sandinya di `android/.signing/`. Simpan keduanya secara privat. Untuk build GitHub yang bisa memperbarui APK terpasang, isi repository secrets `BEL_BUAH_ANDROID_KEYSTORE_BASE64` dengan keystore yang sama dalam Base64 dan `BEL_BUAH_ANDROID_PASSWORD` dengan kata sandinya. Build GitHub tanpa secrets menghasilkan APK uji dengan kunci sementara yang tersedia di Artifacts. Publikasi ke Releases memerlukan kedua secrets.
+Untuk rilis, pertahankan ID paket `id.belbuah.game` dan keystore PKCS#12 yang dipakai menandatangani rilis sebelumnya dengan alias `bel-buah`. Simpan keystore dan kata sandinya secara privat. Pada GitHub, isi secrets `BEL_BUAH_ANDROID_KEYSTORE_BASE64` dan `BEL_BUAH_ANDROID_PASSWORD`. Tanpa kedua secrets, Actions hanya menyediakan APK debug di Artifacts. Nomor build Android dihitung dari versi di `package.json`.
+
+Workflow memeriksa tanda tangan APK dengan `apksigner`, struktur paket dengan `aapt`, dan isi aset game. Pemasangan pada HP dan hasil pemindaian Play Protect diperiksa pada artefak rilis yang sebenarnya. Untuk distribusi melalui Google Play, build juga bisa menghasilkan Android App Bundle dengan tugas Gradle `:app:bundleRelease`.
 
 ## Update wajib
 

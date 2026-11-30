@@ -40,7 +40,9 @@ const updateDialog = $('update-dialog');
 const updates = updateGate({
   screen:updateDialog, native, storage:localStorage,
   onBlock() {
-    if (session && android) android.solo.action({ ...session, action:'leave' });
+    if (session && android) {
+      try { android.solo.action({ ...session, action:'leave' }); } catch {}
+    }
     clearSession();
     if ($('dialog').open) $('dialog').close();
     render(onlineCode ? 'online' : 'menu');

@@ -80,6 +80,9 @@ export function updateGate({ screen, native, storage, onBlock }) {
   }
 
   screen.addEventListener('cancel', event => event.preventDefault());
-  if (isVersion(required)) requireVersion(required,name);
+  if (isVersion(required) && compareVersions(required,current) > 0) {
+    // Let the entry point finish initializing before its onBlock callback renders.
+    queueMicrotask(() => requireVersion(required,name));
+  }
   return { check, requireWeb: version => requireVersion(version,undefined), get blocked() { return mandatory || !verified; } };
 }

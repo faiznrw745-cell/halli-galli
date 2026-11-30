@@ -80,15 +80,9 @@ const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 const cache = new Map();
 
 async function parse(path) {
-  const bundled = globalThis.belBuahAndroid?.models[path];
-  let bytes;
-  if (bundled) {
-    bytes = Uint8Array.from(atob(bundled), char => char.charCodeAt(0)).buffer;
-  } else {
-    const response = await fetch(path);
-    if (!response.ok) throw new Error('Model tidak tersedia.');
-    bytes = await response.arrayBuffer();
-  }
+  const response = await fetch(path);
+  if (!response.ok) throw new Error('Model tidak tersedia.');
+  const bytes = await response.arrayBuffer();
   const header = new DataView(bytes);
   if (header.getUint32(0, true) !== 0x46546c67) throw new Error('Model bukan GLB.');
   const size = header.getUint32(12, true);
